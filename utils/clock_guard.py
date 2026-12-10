@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import time
 from datetime import datetime
-from typing import Tuple
+from typing import Callable, Optional, Tuple
 
 from loguru import logger
 
@@ -33,10 +33,13 @@ def clock_is_plausible(now: datetime | None = None) -> bool:
     return (now or datetime.now()) >= MIN_VALID_TIME
 
 
-def wait_for_valid_clock(timeout_sec: float = 120.0, poll_sec: float = 2.0) -> Tuple[bool, float]:
+def wait_for_valid_clock(timeout_sec: float = 35.0, poll_sec: float = 2.0,
+                         on_tick: Optional[Callable[[float], None]] = None) -> Tuple[bool, float]:
     """時間不合理就等，最多 timeout_sec 秒。回傳 (時間是否可信, 等了幾秒)。
 
     等待本身用 monotonic 計時 —— 等的就是牆上時鐘被撥動，不能拿它來量。
+    on_tick(剩餘秒數)：等待期間約每秒呼叫一次，app.py 用來在串流畫面上倒數
+    （這段期間相機還沒開，沒有它畫面就是黑的）。
     """
     if clock_is_plausible():
         return True, 0.0
@@ -46,11 +49,22 @@ def wait_for_valid_clock(timeout_sec: float = 120.0, poll_sec: float = 2.0) -> T
         f"判定開機後尚未校時（RTC 斷電後保不住時間），等待 chrony 校時，最多 {timeout_sec:.0f} 秒…"
     )
     t0 = time.monotonic()
-    while time.monotonic() - t0 < timeout_sec:
-        time.sleep(poll_sec)
-        if clock_is_plausible():
-            return True, time.monotonic() - t0
-    return False, time.monotonic() - t0
+    last_poll = t0
+    tick = min(1.0, poll_sec)
+    while True:
+        elapsed = time.monotonic() - t0
+        if elapsed >= timeout_sec:
+            return False, elapsed
+        if on_tick is not None:
+            try:
+                on_tick(timeout_sec - elapsed)
+            except Exception as e:   # 畫面出不來不能影響校時等待
+                logger.debug(f"[clock] on_tick 失敗：{e}")
+        time.sleep(min(tick, max(0.0, timeout_sec - elapsed)))
+        if time.monotonic() - last_poll >= poll_sec:
+            last_poll = time.monotonic()
+            if clock_is_plausible():
+                return True, time.monotonic() - t0
 
 
 def report(ok: bool, waited: float) -> None:

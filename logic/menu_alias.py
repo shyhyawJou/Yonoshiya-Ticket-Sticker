@@ -171,7 +171,9 @@ class MenuIndex:
                 這也讓 から揚げ３個 / ６個 / ９個 整個家族的顯示寫法一致，
                 不會因為 xlsx 裡各寫法出現次數的微小差異而東倒西歪。
             display_names: 人工指定的顯示名（menu_aliases.yaml 的 display_names），
-                key 可以是該群任一種寫法。優先度最高。
+                key 可以是該群任一種寫法。優先度最高，但只在這個菜名池的該群裡**真的有這種寫法**
+                時才生效（2026-12-09 起）：例如 マヨソース 只出現在貼紙欄，指定 display: マヨソース
+                只改貼紙側，傳票品名 マヨネーズ 不會被改成一個傳票上不存在的名字。
         """
         prefer_set = {normalize_text(n, ignore_space=True) for n in prefer}
         display_map = {
@@ -226,10 +228,11 @@ class MenuIndex:
         for members in group_list:
             forced = next((display_map[n] for n in members if n in display_map), None)
             if forced is not None and forced not in members:
-                logger.warning(
-                    f"[menu_alias] pool={self.pool_name} display_names 指定的 "
-                    f"'{forced}' 不在該群寫法中 {members}，仍照指定顯示"
+                logger.info(
+                    f"[menu_alias] pool={self.pool_name} display 指定的 '{forced}' 不在這個菜名池的該群寫法 "
+                    f"{members} 裡，這個池照預設挑代表名"
                 )
+                forced = None
             rep = forced if forced is not None else max(
                 members,
                 key=lambda n: (n in prefer_set, freq[n], -order[n]),

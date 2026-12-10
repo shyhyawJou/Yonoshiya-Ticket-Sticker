@@ -55,7 +55,7 @@ def load_pools(brand: str):
 
     ticket_names, sticker_names = [], []
     variants = defaultdict(list)
-    for row in data.get("mapping", []) or []:
+    for row in data.get("order_ticket", []) or []:
         name = str(row["name"])
         subs = [str(s) for s in row.get("sub_items", []) or []]
         ticket_names.append(name)

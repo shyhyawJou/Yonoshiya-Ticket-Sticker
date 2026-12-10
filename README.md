@@ -83,6 +83,32 @@ ocr/v1/cmd/preset_roi  {"action": "auto", "name": "ticket_roi"}
 注意 `source: auto` 時是**自動優先**：App 設的座標當下立刻生效，但下次開機會重新自動對位覆蓋它。
 要讓前端設的座標固定下來，把 `source` 改成 `manual`。
 
+# 設定模式偵測回報 (cmd/mode_setting → events/detection_snapshot)
+
+App 打開相機設定面板 / 取像精靈時送 setting，關閉（以及每次 App 連上 MQTT）送 detect：
+
+```
+ocr/v1/cmd/mode_setting  {"type": "stream", "mode": "setting", "det_report": {"interval_ms": 500}}
+ocr/v1/cmd/mode_setting  {"type": "stream", "mode": "detect"}
+```
+
+- `det_report` 選填，預設 500 ms；`interval_ms` 超出 200～5000 會 clamp，不拒絕。已在 setting 時再送 setting 只更新間隔。
+- 沒有逾時：一直回報到收到 detect，或 App 離線（`ocr/v1/app/online` 變 `0`，App 的 retained LWT）。
+- `mode` 不是 setting / detect、欄位型別錯：只記 warning，什麼都不改。
+- setting 期間 MJPEG 串流（`/meal`）改送相機原始解析度（例如 4024×3036，現場看對焦要看得清字），detect 或 App 離線時縮回 `stream.stream_size`。log 關鍵字 `[串流]`。
+
+setting 期間每個間隔送一包（qos 0、不 retain），內容是最新一幀 `mmr.detect()` 的結果（已過 `ai_conf`）：
+
+```
+ocr/v1/events/detection_snapshot
+{"ts": "2026-12-04T10:15:30", "frame_size": [4024, 3036],
+ "objects": [{"cls_id": 1, "cls_name": "order_ticket", "conf": 0.93,
+              "xyxy": [1590.2, 940.1, 2410.0, 890.5, 2430.3, 2020.0, 1610.4, 2070.2],
+              "xywhr": [2010.1, 1480.3, 820.4, 1130.2, -0.061]}]}
+```
+
+座標是原始影格（`frame_size`）座標，`xywhr` 的角度是弧度（le90），沒有物件時 `objects: []`。log 關鍵字 `[偵測回報]`。
+
 # 深度相機開關
 
 `config.yaml` 的 `depth_camera.enable`：`false` = 完全不啟動（不開 thread、不載入 Orbbec SDK，

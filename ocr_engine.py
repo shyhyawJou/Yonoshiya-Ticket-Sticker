@@ -1424,14 +1424,14 @@ class StandaloneRecDLA:
             debug_crop = cv2.rotate(debug_crop, 1)
 
         # 存 debug 圖
-        try:
-            debug_dir_path = f"debug_imgs/crop_quantity_{current_time}"
-            debug_path = os.path.join(debug_dir_path, f"debug_qty_{self.count}.jpg")
+        # try:
+        #     debug_dir_path = f"debug_imgs/crop_quantity_{current_time}"
+        #     debug_path = os.path.join(debug_dir_path, f"debug_qty_{self.count}.jpg")
             # os.makedirs(debug_dir_path, exist_ok=True)
             # cv2.imwrite(debug_path, debug_crop)
-            print(f"[predict_quantity] 已存 crop 圖 → {debug_path}")
-        except Exception as e:
-            print(f"[predict_quantity] 存圖失敗: {e}")
+        #     print(f"[predict_quantity] 已存 crop 圖 → {debug_path}")
+        # except Exception as e:
+        #     print(f"[predict_quantity] 存圖失敗: {e}")
 
         norm_img = self._resize_norm_img(debug_crop)
 
@@ -1536,11 +1536,17 @@ class AsyncOCR:
             logger.exception(f"[CV定向] 版面分析發生例外，照舊流程: {e}")
             return None, "CV版面例外"
         ms = 1000 * (time.perf_counter() - t)
+        # 算過不只一個方向時（轉 0 / 轉 90 都湊得出表格）列出每個候選，看得出為什麼選這個方向
+        cands = f"｜候選：{layout.candidates}" if layout.candidates else ""
         if not layout.ok:
+            if cands:
+                logger.info(f"[CV定向] 找不到可用的表格（{layout.reason}{cands}），照舊流程")
             return layout, f"CV找不到表格{ms:.0f}ms"
         if not layout.orientation_ok:
-            logger.info(f"[CV定向] 方向不可信（{layout.orientation_note}），照舊流程")
+            logger.info(f"[CV定向] 方向不可信（轉{layout.rotate}，{layout.orientation_note}{cands}），照舊流程")
             return layout, f"CV方向不可信{ms:.0f}ms"
+        if cands:
+            logger.info(f"[CV定向] 方向 轉{layout.rotate}（{layout.orientation_note}{cands}）")
         return layout, f"CV版面{ms:.0f}ms(轉{layout.rotate})"
 
     def _attach_rec_crops(self, metadata, rec_res):

@@ -99,7 +99,7 @@ def load_menus(menu_yaml: str) -> dict:
     with open(menu_yaml, encoding="utf-8") as f:
         raw = yaml.safe_load(f) or {}
 
-    entries = raw.get("mapping", []) or []
+    entries = raw.get("order_ticket", []) or []
     ticket_norm, ticket_ctx = {}, {}
     sticker_norm, sticker_ctx = {}, {}
 

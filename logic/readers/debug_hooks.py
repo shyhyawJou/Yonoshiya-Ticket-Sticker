@@ -96,13 +96,13 @@ class ReaderDebugHooks:
 
     @_timed("ticket", 0)
     def ticket(self, tray_id, kind, frame_crop, dt_boxes, rec_res, order_number, parsed_items,
-               *, accepted: bool, outcome: str, tray):
+               *, accepted: bool, outcome: str, tray, rows: Optional[List[dict]] = None):
         if not self.on():
             return None
         try:
             data = {
                 "order_number": order_number,
-                "rows": self.rows(),
+                "rows": [dict(r) for r in rows] if rows is not None else self.rows(),
                 "parsed": [[n, q] for n, q in (parsed_items or [])],
                 "accepted": bool(accepted),
                 "outcome": outcome,

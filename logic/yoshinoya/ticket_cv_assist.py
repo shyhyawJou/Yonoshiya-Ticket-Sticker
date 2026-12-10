@@ -16,7 +16,9 @@
 為什麼不直接全用 CV 框讀：rec 是拿 det 的切圖訓練的，CV 框給 rec 平均讀得比 det 框差
 （2026-10 的 41 張測試：只用 CV 框 27 張全對、現行 det 32 張、這個分工 38/39）。
 
-取消段落目前只記 log，品項照常核對（之後要通知前端刪除，再在這裡接）。
+取消段落（▲▲取消▲▲ 標題以下、到下一個 ■■追加■■ 標題為止）的品項數量回傳負數，由 readers/cancellations.py
+從這筆訂單（含合併的其他張紙）扣掉。標題是哪一種先看兩側符號的形狀（ticket_cv_layout.section_marker），
+rec 沒學過標題的字（▲▲取消▲▲ 讀成「4煮豚角鳥4」），認不出符號才看字。
 找不到表格（紙張被切到、疊在別張上）回傳 None，由呼叫端走原本的 legacy 解析。
 """
 from __future__ import annotations
@@ -29,7 +31,8 @@ from typing import List, Optional, Tuple
 import numpy as np
 from loguru import logger
 
-from logic.yoshinoya.ticket_cv_layout import TicketLayout, analyze, pad_quad, take_over
+from logic.readers.cancellations import to_cancel_qty
+from logic.yoshinoya.ticket_cv_layout import TicketLayout, analyze, pad_quad, section_marker, take_over
 
 # 段落標題的 rec 常讀歪（■■追加■■ -> 「豚皿追力皿皿」），只認關鍵的那個字
 _CANCEL_RE = re.compile(r"取\s*消")
@@ -62,6 +65,8 @@ class CvParseResult:
     menu_bottom_line: Optional[tuple]       # crop 座標的兩端點，給 overlay
     layout: TicketLayout
     rescued: List[str] = field(default_factory=list)   # 補救過的格子，log 摘要用
+    # 給畫面 overlay 的 CV 版面（crop 座標，見 _overlay）：{"lines": [...], "boxes": [...], "rescued": [...]}
+    overlay: Optional[dict] = None
 
 
 class CvAssist:
@@ -84,6 +89,13 @@ class CvAssist:
         if not layout.ok:
             logger.info(f"[CV輔助] 找不到表格（{layout.reason}，{layout_txt}），改用原本的解析")
             return None
+        if layout.rotate % 360:
+            # CV 認為這張轉正後的 crop 還要再轉才是正向 = CV 與 OCR 對方向的判斷不一致
+            # （方向不可信時是 det 的翻轉投票決定轉法）。兩邊誰對都一樣：det 的字跟 CV 的列欄
+            # 是用不同方向對起來的，分出來的格子沒有意義，交給 legacy
+            logger.warning(f"[CV輔助] CV 版面方向與 OCR 轉正的方向不一致（CV 認為還要再轉 {layout.rotate} 度，"
+                           f"{layout.orientation_note or '-'}，{layout_txt}），改用原本的解析")
+            return None
         if layout.cut_side:
             logger.info(f"[CV輔助] 表格{'右' if layout.cut_side == 'right' else '左'}側外框在傳票框外"
                         f"（偵測框比傳票窄），外框位置由数欄 / 金額欄線推算")
@@ -92,24 +104,36 @@ class CvAssist:
         rows_dbg: List[dict] = []
         items: List[Tuple[str, int]] = []
         rescued: List[str] = []
+        marks: List[np.ndarray] = []   # 補救時 CV 讀的框（版面影像座標），畫面上畫洋紅
         cancelled = False
         for n, r in enumerate(layout.rows, 1):
             boxes = sorted(cells.get((r.k, "name"), []), key=lambda b: b.x0)
-            if r.kind == "header":
+            # 段落標題先看兩側符號的形狀（ticket_cv_layout.section_marker）：標題的字 rec 沒學過，
+            # ▲▲取消▲▲ 會讀成「4煮豚角鳥4」。沒有方框的品項列也看：CV 偶爾把取消標題當成品項列
+            # （有方框的不看，真的品項偶爾也會被認成 ▲ 開頭結尾）
+            marker, marker_note = (None, "")
+            if r.kind == "header" or not r.has_check:
+                marker, marker_note = section_marker(layout, r)
+            if r.kind == "header" or marker == "cancel":
                 text = "".join(b.text for b in boxes)
-                if not text and r.name_quad is not None:   # 只為了認出「取消」
+                if marker is None and not text and r.name_quad is not None:   # 符號認不出才讀字
                     text, _ = self._read_cv(layout, r.name_quad)
-                if _SECTION_RE.search(text):
+                as_item = "（CV 當成品項列，沒有方框）" if r.kind != "header" else ""
+                if marker is not None:
+                    cancelled = marker == "cancel"
+                    logger.info(f"[CV輔助] 第{n}列段落標題{as_item}：符號 {marker_note}（rec「{text}」）"
+                                f"→ {'以下品項在取消段落' if cancelled else '■■追加■■，以下回到一般品項'}")
+                elif _SECTION_RE.search(text):
                     cancelled = bool(_CANCEL_RE.search(text))
-                    if cancelled:
-                        logger.info(f"[CV輔助] 第{n}列「{text}」：以下品項在取消段落")
+                    logger.info(f"[CV輔助] 第{n}列「{text}」（{marker_note}，改看字）："
+                                f"{'以下品項在取消段落' if cancelled else '追加，以下回到一般品項'}")
                 rows_dbg.append({"raw": text, "name": None, "score": 0.0, "qty": None, "qty_src": "",
                                  # 除錯總覽圖對不認得的 status 直接印出文字（「× 段落標題」）
                                  "status": "段落標題", "box_idx": [b.idx for b in boxes]})
                 continue
 
-            name, match, score, name_src, lead_qty = self._read_name(layout, r, boxes, n, rescued)
-            qty, qty_src = self._read_qty(layout, r, cells.get((r.k, "qty"), []), lead_qty, n, rescued)
+            name, match, score, name_src, lead_qty = self._read_name(layout, r, boxes, n, rescued, marks)
+            qty, qty_src = self._read_qty(layout, r, cells.get((r.k, "qty"), []), lead_qty, n, rescued, marks)
             status = "ok" if (match is not None and score > _MIN_MATCH_SCORE) else (
                 "no_match" if match is None else "low_score")
             src_txt = qty_src if name_src == "det" else f"{qty_src}；品名{name_src}"
@@ -120,19 +144,26 @@ class CvAssist:
                 logger.info(f"[CV輔助] 第{n}列品項沒對到菜單：「{name}」（{match} {score:.0f}）")
                 continue
             if cancelled:
-                logger.warning(f"[CV輔助] 第{n}列 {match}×{qty} 在取消段落（目前仍照常核對）")
+                qty = to_cancel_qty(qty, f"[CV輔助] 第{n}列 {match}")
+                logger.info(f"[CV輔助] 第{n}列 {match}×{-qty} 在取消段落 → 從訂單扣掉")
             logger.info(f"[訂單餐點確認]: OCR合併結果 -> '{name}' 對應 -> '{match}' (score={score:.1f}) ... "
                         f"數量: {qty} (來源={qty_src}{'' if name_src == 'det' else '，品名' + name_src})")
             items.append((match, qty))
 
         order_number = det_order
+        cv_no_text = None   # CV 單號框讀到的字（讀到但不是單號時寫進 log）
         if order_number is None and layout.order_no_box is not None:
             x0, y0, x1, y1 = layout.order_no_box
-            text, conf = self._read_cv(layout, np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], np.float32))
+            no_quad = np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], np.float32)
+            # 單號用沒抹框線的 image 讀：抹框線（rec_image）把夠長的直筆都當成線塗掉，單號字大（約 30 px），
+            # 1 / 4 / 7 的直筆都被塗掉，2026-12-09 的 147 因此讀成「14」或讀不出來。單號框在表格外，裡面沒有表格線
+            text, conf = self._read_cv(layout, no_quad, raw=True)
+            cv_no_text = text
             from logic.yoshinoya.order_parser import normalize_order_number
             order_number = normalize_order_number(text)
             if order_number:
                 rescued.append("單號")
+                marks.append(no_quad)
                 logger.info(f"[CV補救] 單號：det 沒讀到，CV 框讀到「{text}」→ {order_number}")
         if order_number is None and loose_order is not None:
             # CV 找到的單號框不對（2026-11-16 實驗機：紙張右緣的深色背景在除背景後留下一條 7x40 px 的直條，
@@ -141,17 +172,29 @@ class CvAssist:
             logger.info(f"[CV輔助] 單號：CV 單號框 {tuple(round(v) for v in layout.order_no_box)} 附近沒有 det 數字、"
                         f"框裡也讀不出來，改用表格上方的 det 數字「{loose_order}」")
         if order_number is None:
-            logger.warning("[CV輔助] 單號未確認（det 與 CV 框都沒讀到）")
+            logger.warning("[CV輔助] 單號未確認（det 與 CV 框都沒讀到"
+                           + (f"，CV 框讀到「{cv_no_text}」不是單號" if cv_no_text else "") + "）")
 
         n_items = sum(1 for r in layout.rows if r.kind == "item")
+        # 方向由誰決定：OCR 線程拿 CV 的方向直接轉正（predict_oriented），或 CV 方向不可信、
+        # 由 det 的翻轉投票決定（走到這裡代表兩邊方向一致，見上面的 rotate 檢查）
+        if reused and layout.orientation_ok:
+            orient = "方向由 CV 決定"
+        else:
+            orient = "方向由 det 決定、CV 版面同方向" + (
+                "" if layout.orientation_ok else f"（CV 方向不可信：{layout.orientation_note}）")
+        overlay = self._overlay(layout, marks)
         logger.info(
             f"[CV輔助] 表格 {len(layout.rows)} 列（品項 {n_items}、標題 {len(layout.rows) - n_items}），"
-            f"CV 補救 {len(rescued)} 格{('：' + '、'.join(rescued)) if rescued else ''}；"
+            f"CV 補救 {len(rescued)} 格{('：' + '、'.join(rescued)) if rescued else ''}；{orient}；"
             f"{layout_txt}、解析合計 {1000 * (time.perf_counter() - t0):.0f} ms"
+            f"｜畫面：橘 = CV 版面（線 {len(overlay['lines'])} 條、框 {len(overlay['boxes'])} 個）、"
+            f"洋紅 = CV 補救 {len(overlay['rescued'])} 格"
         )
         logger.info(f"[訂單解析結果]: {items}, 編號: {order_number}")
         return CvParseResult(items=items, order_number=order_number, debug_rows=rows_dbg,
-                             menu_bottom_line=self._bottom_line(layout), layout=layout, rescued=rescued)
+                             menu_bottom_line=self._bottom_line(layout), layout=layout, rescued=rescued,
+                             overlay=overlay)
 
     # ------------------------------------------------------------------
     def _assign_det_boxes(self, layout: TicketLayout, dt_boxes, rec_res):
@@ -204,12 +247,15 @@ class CvAssist:
         match, score = self.folded.resolve(text, self.menus_ticket, self.fuzzy_matcher)
         return match, float(score or 0.0)
 
-    def _read_cv(self, layout: TicketLayout, quad) -> Tuple[str, float]:
-        q = pad_quad(quad, layout.text_h, layout.rec_image.shape)
-        return self.rec_pred.predict_text(layout.rec_image, q)
+    def _read_cv(self, layout: TicketLayout, quad, raw: bool = False) -> Tuple[str, float]:
+        """CV 框給 rec 讀。raw=False 用抹掉框線的 rec_image（表格內的格子）；raw=True 用原本的 image
+        （表格外、字大的單號：抹框線會把大字的直筆一起塗掉）"""
+        img = layout.image if raw and layout.image is not None else layout.rec_image
+        q = pad_quad(quad, layout.text_h, img.shape)
+        return self.rec_pred.predict_text(img, q)
 
-    def _read_name(self, layout, r, boxes: List[_DetBox], n: int, rescued: List[str]):
-        """回傳 (文字, 菜名, 分數, 來源, 黏在品名前面的數量文字)。"""
+    def _read_name(self, layout, r, boxes: List[_DetBox], n: int, rescued: List[str], marks: list):
+        """回傳 (文字, 菜名, 分數, 來源, 黏在品名前面的數量文字)。補救時 CV 讀的框加進 marks。"""
         lead_qty = None
         parts = []
         for b in boxes:
@@ -240,6 +286,7 @@ class CvAssist:
         cv_match, cv_score = self._resolve(cv_text)
         if cv_score > det_score:
             rescued.append(f"第{n}列品名")
+            marks.append(r.name_quad)
             logger.info(f"[CV補救] 第{n}列品名：{reason}，CV 框讀到「{cv_text}」→ {cv_match} ({cv_score:.0f})"
                         f"{'' if not boxes else f'；det 為「{det_text}」→ {det_match} ({det_score:.0f})'}")
             return cv_text, cv_match, cv_score, "CV補救", lead_qty
@@ -247,8 +294,13 @@ class CvAssist:
             logger.info(f"[CV輔助] 第{n}列品名：{reason}，CV 框讀到「{cv_text}」({cv_score:.0f}) 沒比較好，沿用 det")
         return det_text, det_match, det_score, "det", lead_qty
 
-    def _read_qty(self, layout, r, boxes: List[_DetBox], lead_qty, n: int, rescued: List[str]):
-        """回傳 (數量, 來源)。"""
+    def _read_qty(self, layout, r, boxes: List[_DetBox], lead_qty, n: int, rescued: List[str], marks: list):
+        """回傳 (數量, 來源)。補救時数欄那一格的框加進 marks。"""
+        def rescue():
+            rescued.append(f"第{n}列數量")
+            if r.qty_quad is not None:
+                marks.append(r.qty_quad)
+
         cands = []  # (數量, 信心, 來源)
         if lead_qty:
             cands.append((int(lead_qty[0]), lead_qty[1], "det(黏在品名前)"))
@@ -269,13 +321,13 @@ class CvAssist:
 
         if not cands:
             if r.has_qty:
-                rescued.append(f"第{n}列數量")
+                rescue()
                 logger.info(f"[CV補救] 第{n}列數量：det 與 CV 框都讀不出數字，但数欄有字 → 1")
                 return 1, "預設1(数欄有字)"
             return 1, "無，預設1"
         if len({v for v, _, _ in cands}) == 1:
             if not det_vals:
-                rescued.append(f"第{n}列數量")
+                rescue()
                 logger.info(f"[CV補救] 第{n}列數量：det 沒讀到，CV 框讀到 {cands[0][0]}")
                 return cands[0][0], "CV補救"
             return cands[0][0], cands[0][2]
@@ -283,9 +335,42 @@ class CvAssist:
         logger.warning(f"[CV輔助] 第{n}列數量讀法不一致 {[(x[0], round(x[1], 2), x[2]) for x in cands]}，"
                        f"取信心最高的 {v}（{src}）")
         if src == "CV":
-            rescued.append(f"第{n}列數量")
+            rescue()
             return v, "CV補救(分歧)"
         return v, f"{src}(分歧)"
+
+    @staticmethod
+    def _overlay(layout: TicketLayout, marks: List[np.ndarray]) -> dict:
+        """CV 看到的版面換回 crop 座標，給畫面 overlay（跟 menu_bottom_line 一樣再用 M_inv_full 換到全幀）。
+
+          lines    3 條橫框線（上框 / 表頭底線 / 表格底線，沿線取樣的折線，紙張彎曲時跟著走）
+                   + 4 條欄線（左框 / 数欄右界 / 金額欄左界 / 右框，可能是斜的）  —— 橘色
+          boxes    每列找到的方框、單號框                                      —— 橘色
+          rescued  CV 補救時讀的框（品名 / 數量 / 單號）                          —— 洋紅
+        每一項都是 Nx2 float32 的點列；lines 是開放折線，boxes / rescued 是封閉四邊形。
+        """
+        Minv = np.linalg.inv(np.vstack([layout.matrix, [0, 0, 1]]))[:2]
+
+        def back(pts) -> np.ndarray:
+            p = np.asarray(pts, dtype=np.float64).reshape(-1, 2)
+            return (p @ Minv[:, :2].T + Minv[:, 2]).astype(np.float32)
+
+        def rect(b) -> np.ndarray:
+            x0, y0, x1, y1 = b
+            return back([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
+
+        lines, boxes = [], []
+        g = layout.grid
+        if g is not None and layout.cols:
+            xs = np.linspace(layout.cols[0], layout.cols[3], 9)
+            lines += [back(np.stack([xs, f(xs)], axis=1)) for f in (g.top, g.header, g.bottom)]
+            for i in range(4):
+                lines.append(back([[layout.col_x(i, layout.y_top), layout.y_top],
+                                   [layout.col_x(i, layout.y_bottom), layout.y_bottom]]))
+        boxes += [rect(r.check_box) for r in layout.rows if r.check_box is not None]
+        if layout.order_no_box is not None:
+            boxes.append(rect(layout.order_no_box))
+        return {"lines": lines, "boxes": boxes, "rescued": [back(q) for q in marks if q is not None]}
 
     @staticmethod
     def _bottom_line(layout: TicketLayout):

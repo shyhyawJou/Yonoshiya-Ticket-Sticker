@@ -11,7 +11,10 @@ det 模型框傳票文字有兩個老問題：沒看過的字框不好，以及�
 
 1. 表格骨架：長橫線（表格上框 / 表頭底線 / 表格底線）與從上框畫到底線的直欄線
    （左框、数欄右界、金額欄左界、右框）。條碼的直條沒有橫線穿過，自然不會入選。
-2. 方向：数欄是最窄的那一欄，在左邊就是正向，在右邊就是倒過來。
+2. 方向：数欄是最窄的那一欄，在左邊就是正向，在右邊就是倒過來。直的 / 橫的（0 / 90 度）
+   兩個方向都可能湊出表格（橫線的間距剛好像欄寬比例時），所以不是先找到先用：
+   每個湊得出表格的方向都切列、找方框，方框與品項列最多的那個方向勝出（見 analyze）。
+   一張品項列都沒有的表格不算找到表格。
 3. 文字列：表頭那一列的高度就是列距，表頭底線到表格底線切成等高的列；
    紙張彎曲時每個 x 位置各自等分（_LineY / _Grid），字依中心點分到列與欄。
    段落標題（■■追加■■ / ●テイクアウト● / ▲▲取消▲▲）也是一列。
@@ -90,6 +93,8 @@ class TicketLayout:
     orientation_note: str = ""
     # 轉正後哪一側的外框在 crop 外（mmr 的框比傳票窄）："" / "right"。外框位置是推算的，見 _fit_cols_cut
     cut_side: str = ""
+    # 選方向時算過的候選（「轉90 ✗表格裡沒有品項列；轉180(推算外框) ✓方框 10/10」），給 log；只算一個時為空
+    candidates: str = ""
 
     def col_x(self, i: int, y):
         """第 i 條欄線（0 左框、1 数欄右界、2 金額欄左界、3 右框）在高度 y 的 x；y 可以是陣列。
@@ -353,6 +358,20 @@ def _fit_cols(xs: List[float], w: int, mirrored: bool):
 
 # 橫框線的端點離影像邊緣這麼近（px）就算「畫到邊緣」，見 _fit_cols_cut
 _EDGE_PX = 4
+# 直線離影像邊緣這麼近（px）就當紙張邊緣 / 背景，不當欄線（右框可能離邊緣只有 5 px）。
+# 推算外框（_fit_cols_cut）用同一個定義判斷「外框看不看得到」：
+# 2026-12-01 實驗機，mmr 框貼著金額欄那側的外框，外框落在 x≈1。原本直線這邊把它當紙邊丟掉、
+# 推算那邊又因為推出來的 x≈1 在影像內（0 <= far <= w）不收，兩條路都不認，正確方向找不到表格
+_EDGE_LINE_PX = 3
+
+
+def _line_visible(x: float, w: int) -> bool:
+    """x 這個位置的直線會不會被當成欄線（不在影像邊緣那一圈）。
+
+    界線維持原本的 3 < x < w - 3（右邊改成 w - 4 讓它轉 180 度對稱時，20261116_183822 的右框
+    剛好落在那 1 px 被丟掉）。推算外框用同一個函式，所以兩邊對「看得到」的定義一定一致。
+    """
+    return _EDGE_LINE_PX < x < w - _EDGE_LINE_PX
 
 
 def _fit_cols_cut(xs: List[float], w: int, mirrored: bool):
@@ -363,7 +382,8 @@ def _fit_cols_cut(xs: List[float], w: int, mirrored: bool):
     品項只需要数欄與品名欄（品名欄 = 数欄右界到金額欄左界），金額欄缺一截不影響。
 
     外框位置用金額欄左界的典型比例推：tw = (a - L) / _AMT_AT（倒過來時以右框起算）。
-    推出來的外框**一定要落在影像外**，否則外框本來就該看得到，這組線不可信；
+    推出來的外框**一定要落在看不到的位置**（影像外，或邊緣那一圈 —— 那裡的直線會被
+    _line_visible 當紙邊丟掉），否則外框本來就該看得到，這組線不可信；
     数欄右界也要落在 _QTY_FRAC 範圍內。回傳格式同 _fit_cols。
     呼叫端另外要求上框、底線都畫到影像邊緣（傳票真的被切掉的證據），見 _find_table。
     """
@@ -378,7 +398,7 @@ def _fit_cols_cut(xs: List[float], w: int, mirrored: bool):
         for q, a in pairs:
             tw = abs(outer - a) / _AMT_AT
             far = outer - tw if mirrored else outer + tw
-            if tw < 0.5 * w or (0 <= far <= w):
+            if tw < 0.5 * w or _line_visible(far, w):
                 continue
             f = abs(q - outer) / tw
             if not (_QTY_FRAC[0] < f < _QTY_FRAC[1]):
@@ -400,7 +420,7 @@ def _find_table(hm: np.ndarray, vm: np.ndarray, allow_cut: bool = False):
     h, w = hm.shape
     hl = _h_lines(hm)
     # 貼著影像邊緣的直線是紙張邊緣 / 背景，不是欄線（右框可能離邊緣只有 5 px，只排除最外 3 px）
-    vl = [v for v in _v_lines(vm) if 3 < v[0] < w - 3]
+    vl = [v for v in _v_lines(vm) if _line_visible(v[0], w)]
     tol = max(4.0, 0.012 * h)
     cands, cut_cands = [], []
     for i, (yt, tx0, tx1) in enumerate(hl):
@@ -502,7 +522,7 @@ class _Grid:
     """
 
     def __init__(self, top: _LineY, header: _LineY, bottom: _LineY, xc: float):
-        self.header, self.bottom = header, bottom
+        self.top, self.header, self.bottom = top, header, bottom   # top 只給畫面 overlay 畫線
         p0 = header(xc) - top(xc)
         ratio = (bottom(xc) - header(xc)) / p0
         self.n = max(1, int(round(ratio)))
@@ -615,14 +635,20 @@ def analyze(crop_bgr: np.ndarray) -> TicketLayout:
     if crop_bgr is None or crop_bgr.size == 0:
         return TicketLayout(ok=False, reason="空影像")
     clean = _erase_red(crop_bgr)
-    h0, w0 = clean.shape[:2]
     # 先二值化再去斜：反過來的話，內插會把 1 px 的框線抹淡，adaptiveThreshold 就抓不到了
     mask0 = _ink_mask(cv2.cvtColor(clean, cv2.COLOR_BGR2GRAY))
 
-    found = None
     prepared = {}
-    # 兩個方向都先找「四條欄線都在」的表格，都找不到才接受外框被切掉的（_fit_cols_cut）。
-    # 反過來的話，錯的方向偶爾也湊得出一組推算的線，會搶在對的方向之前（2026-11 回歸 7 張）
+    tried: List[TicketLayout] = []
+    # 候選的先後：兩個方向都先找「四條欄線都在」的表格，再找外框被切掉的（_fit_cols_cut）。
+    # 反過來的話，錯的方向偶爾也湊得出一組推算的線，會搶在對的方向之前（2026-11 回歸 7 張）。
+    #
+    # 但不是先找到先用：2026-12-01 實驗機一張倒放的傳票，金額欄那側外框貼著 crop 邊緣，正向只湊得出
+    # 推算外框的表格；轉 90 度反而湊出四條線都在的假表格 —— 原本的四條橫線（上框 / 表頭線 / 底線 /
+    # 合計線）轉過來當欄線，間距剛好像欄寬比例，貼邊的外框當上框 —— 搶先被用，切出 3 列、沒有品項。
+    # 所以每個湊得出表格的方向都切列、找方框，再挑：方向可信的優先，再比方框數、品項列數，
+    # 同分取先後順序在前的。不能「第一個可信就用」：20261116_183822 轉 270 度也湊出一張可信的
+    # 假表格（1 列、方框 1/1），會搶走正向那張 10/10 的。
     for allow_cut in (False, True):
         for base in (0, 90):
             if base not in prepared:
@@ -634,15 +660,41 @@ def analyze(crop_bgr: np.ndarray) -> TicketLayout:
                 prepared[base] = (angle, R, mask) + tuple(_line_masks(mask, max(15, int(hh * 0.035))))
             angle, R, mask, hm, vm = prepared[base]
             t = _find_table(hm, vm, allow_cut)
-            if t is not None:
-                found = (base, angle, R, mask, hm, vm, t, allow_cut)
-                break
-        if found is not None:
-            break
-    if found is None:
+            if t is None or (allow_cut and not t[7]):
+                continue   # 沒有表格；或 allow_cut 仍找到四條線的那組，上一輪已經算過
+            tried.append(_build_layout(crop_bgr, clean, base, angle, R, mask, hm, vm, t, allow_cut))
+    if not tried:
         return TicketLayout(ok=False, reason="找不到表格框線")
+    usable = [L for L in tried if L.ok]
+    if not usable:
+        return _with_candidates(tried[0], tried)
+    best = max(usable, key=lambda L: (L.orientation_ok,
+                                      sum(1 for r in L.rows if r.has_check),
+                                      sum(1 for r in L.rows if r.kind == "item"),
+                                      -tried.index(L)))
+    return _with_candidates(best, tried)
 
-    base, angle, R, mask, hm, vm, t, allow_cut = found
+
+def _candidate_text(layout: TicketLayout) -> str:
+    where = f"轉{layout.rotate}" + ("(推算外框)" if layout.cut_side else "")
+    if not layout.ok:
+        return f"{where} ✗{layout.reason}"
+    n_item = sum(1 for r in layout.rows if r.kind == "item")
+    n_chk = sum(1 for r in layout.rows if r.has_check)
+    mark = "✓" if layout.orientation_ok else "△"
+    return f"{where} {mark}品項 {n_item} 列、方框 {n_chk}"
+
+
+def _with_candidates(layout: TicketLayout, tried: List[TicketLayout]) -> TicketLayout:
+    if len(tried) <= 1:
+        return layout
+    return replace(layout, candidates="；".join(_candidate_text(L) for L in tried))
+
+
+def _build_layout(crop_bgr: np.ndarray, clean: np.ndarray, base: int, angle: float, R: np.ndarray,
+                  mask: np.ndarray, hm: np.ndarray, vm: np.ndarray, t, allow_cut: bool) -> TicketLayout:
+    """一個方向找到的表格骨架 -> 完整版面（轉正、切列、找方框、方向可不可信）。"""
+    h0, w0 = clean.shape[:2]
     rotate = base
     if t[1]:
         # 数欄（最窄那欄）在右邊 = 整張倒過來。去斜是繞影像中心轉，跟轉 180 度可以交換，
@@ -744,14 +796,15 @@ def analyze(crop_bgr: np.ndarray) -> TicketLayout:
     order_box = _find_order_no(gray, cols, yt, th)
     n_item = sum(1 for r in rows if r.kind == "item")
     n_chk = sum(1 for r in rows if r.has_check)
-    if cut_side and n_item == 0:
-        # 推算外框的表格只在找得到品項列時才信。2026-11 回歸：真表格被釘上去的小票蓋住時，
-        # 紙張邊緣與釘書針的線也湊得出一組，那個「表格」是整張紙、裡面沒有品項列
-        return TicketLayout(ok=False, reason=f"推算外框（{cut_side}側在框外）的表格裡沒有品項列",
-                            rotate=rotate, angle=angle, image=image, matrix=matrix)
     if n_item == 0:
-        o_ok, o_note = False, "沒有品項列"
-    elif n_chk == 0:
+        # 沒有品項列的表格不算找到表格，交給 legacy 解析（det 讀到的字照樣用得上）。
+        #   推算外框：2026-11 回歸，真表格被釘上去的小票蓋住時，紙張邊緣與釘書針的線也湊得出一組，
+        #            那個「表格」是整張紙、裡面沒有品項列
+        #   四條線都在：2026-12-01 轉 90 度的假表格（見 analyze）。以前只標「方向不可信」，版面仍交給
+        #            解析器，解析器拿 0 列的表格解出空訂單，也不會退回 legacy —— OCR 其實全部讀對了
+        why = f"推算外框（{cut_side}側在框外）的表格裡沒有品項列" if cut_side else "表格裡沒有品項列"
+        return TicketLayout(ok=False, reason=why, rotate=rotate, angle=angle, image=image, matrix=matrix)
+    if n_chk == 0:
         o_ok, o_note = False, "表格左邊找不到方框"
     elif grid.misfit > _MAX_MISFIT:
         o_ok, o_note = False, f"表格高度不是整數個列距（差 {grid.misfit:.2f} 列）"
@@ -818,3 +871,90 @@ def take_over(img: np.ndarray) -> Optional[TicketLayout]:
     if entry is not None and entry[0]() is img:
         return entry[1]
     return None
+
+
+# ----------------------------------------------------------------------------
+# 段落標題的符號：▲▲取消▲▲ / ■■追加■■ / ●テイクアウト●
+#
+# 標題的字 rec 沒學過（det 也沒有訓練框這種列）：2026-12-09 第一張取消傳票的「▲▲取消▲▲」讀成
+# 「4煮豚角鳥4」（三角形讀成 4）。字讀不準，但兩側的符號形狀很穩：
+#   ▲  上 1/3 的寬度只有下 1/3 的 0.27~0.44，填滿率 0.6~0.68（模糊後比理想的 0.5 高）
+#   ■  上下等寬，填滿率 0.88~0.98
+#   ●  上下等寬，填滿率 0.72~0.81（跟糊掉的漢字分不開，所以不認 ●：テイクアウト 本來就不改變段落）
+# 取消列要整列最左、最右的字塊都是 ▲（追加列被遮住的「追」「加」上下比可以到 0.49，
+# 「●テ」黏成一塊也會上窄下寬，但它們都不在兩端）。
+# 驗證（2026-12-09，機器上 22 天 275 張傳票存圖）：標題列判成取消 19 列，全部是真的取消段落、沒有誤判；
+# 追加列 167 列。品項列也有 2 列判成取消：1 列是被 CV 當成品項的取消標題（沒有方框），
+# 1 列是真的品項（有方框），所以品項列只在沒有方框時才拿來判斷（ticket_cv_assist）。
+# ----------------------------------------------------------------------------
+_TRI_TB_MAX = 0.45            # ▲：上 1/3 平均寬 / 下 1/3 平均寬
+_TRI_FILL = (0.5, 0.76)
+_SQ_FILL_MIN = 0.86           # ■
+_SQ_TB = (0.75, 1.35)
+
+
+def _marker_blobs(gray: np.ndarray, x0: float, y0: float, x1: float, y1: float, th: float) -> List[dict]:
+    """列裡大小像一個字的字塊（依 x 排序），各自標 tri / solid / other；兩個黏在一起的（寬 >= 1.6 倍高）算 2 個"""
+    H, W = gray.shape[:2]
+    x0, y0, x1, y1 = max(0, int(x0)), max(0, int(y0)), min(W, int(x1)), min(H, int(y1))
+    roi = gray[y0:y1, x0:x1]
+    if roi.shape[0] < 5 or roi.shape[1] < 5:
+        return []
+    # 背景攤平再 Otsu：標題列常在陰影裡（■■追加■■ 整列偏暗），直接 Otsu 字塊會跟背景黏在一起
+    k = max(3, int(round(1.6 * th)) | 1)
+    bg = cv2.morphologyEx(roi, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
+    norm = np.clip(roi.astype(np.float32) / np.maximum(bg.astype(np.float32), 1.0) * 255, 0, 255).astype(np.uint8)
+    _, bw = cv2.threshold(norm, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(bw, 8)
+    out = []
+    for i in range(1, n):
+        x, y, w, h, a = (int(v) for v in st[i])
+        if not (0.55 * th <= h <= 1.3 * th and 0.45 * th <= w <= 2.9 * th):
+            continue
+        m = lab[y:y + h, x:x + w] == i
+        third = max(1, h // 3)
+        top, bot = float(m[:third].sum(1).mean()), float(m[-third:].sum(1).mean())
+        fill, ar, tb = a / float(w * h), w / float(h), top / max(bot, 1.0)
+        pair = ar >= 1.6
+        shape = "other"
+        if tb <= _TRI_TB_MAX and _TRI_FILL[0] <= fill <= _TRI_FILL[1]:
+            shape = "tri"
+        elif _SQ_TB[0] <= tb <= _SQ_TB[1] and fill >= _SQ_FILL_MIN and (pair or 0.8 <= ar <= 1.3):
+            shape = "solid"
+        out.append({"x": x + x0, "shape": shape, "n": 2 if pair else 1})
+    return sorted(out, key=lambda b: b["x"])
+
+
+def section_marker(layout: TicketLayout, row: CvRow) -> Tuple[Optional[str], str]:
+    """看這一列兩側的符號是哪一種段落標題：("cancel" ▲▲取消▲▲ / "add" ■■追加■■ / None 認不出, 說明)。
+
+    看的是品名欄（数欄右界到金額欄左界）、框線已塗掉的 rec_image。不讀字，所以 rec 讀錯也不影響。
+    None 時呼叫端退回看 rec 讀到的字（ticket_cv_assist）。
+    """
+    img = layout.rec_image if layout.rec_image is not None else layout.image
+    if img is None or not layout.cols or layout.text_h <= 0:
+        return None, "沒有版面影像"
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
+    ym = (row.y0 + row.y1) / 2.0
+    xl, xr = float(layout.col_x(1, ym)) + 2, float(layout.col_x(2, ym)) - 2
+    return marker_kind(gray, xl, row.y0, xr, row.y1, layout.text_h)
+
+
+def marker_kind(gray: np.ndarray, x0: float, y0: float, x1: float, y1: float,
+                th: float) -> Tuple[Optional[str], str]:
+    """灰階圖上 (x0, y0)-(x1, y1) 這一塊（一列字）兩端的符號：見 section_marker。th = 字高。
+    legacy 解析（找不到表格時）拿 det 框的範圍來用（logic/yoshinoya/order_parser.py）。"""
+    blobs = _marker_blobs(gray, x0, y0, x1, y1, th)
+    if not blobs:
+        return None, "沒有字塊"
+    n_tri = sum(b["n"] for b in blobs if b["shape"] == "tri")
+    first, last = blobs[0]["shape"], blobs[-1]["shape"]
+    if n_tri >= 2 and first == "tri" and last == "tri":
+        return "cancel", f"▲ ×{n_tri}，兩端都是 ▲"
+    if n_tri >= 3 and "tri" in (first, last):
+        return "cancel", f"▲ ×{n_tri}，{'左' if first == 'tri' else '右'}端是 ▲"
+    sq_l = sum(b["n"] for b in blobs[:2] if b["shape"] == "solid") if first == "solid" else 0
+    sq_r = sum(b["n"] for b in blobs[-2:] if b["shape"] == "solid") if last == "solid" else 0
+    if n_tri == 0 and (sq_l >= 2 or sq_r >= 2):
+        return "add", f"■ 左{sq_l} 右{sq_r}"
+    return None, f"符號認不出（▲{n_tri}，兩端 {first}/{last}）"

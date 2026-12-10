@@ -8,6 +8,10 @@ from loguru import logger
 
 from utils.quad_validator import is_convex_ordered, find_angle_outliers
 
+# 大傳票 CV 版面（BGR）：橘色跟小傳票的 CV 補救數量框同色，CV 補救的格子用洋紅分開
+_CV_ORANGE = (0, 140, 255)
+_CV_MAGENTA = (255, 0, 255)
+
 
 class OverlayRenderer:
     """
@@ -114,6 +118,17 @@ class OverlayRenderer:
             f_pts = np.array([[[fx0, fy0], [fx1, fy0], [fx1, fy1], [fx0, fy1]]], dtype="float32")
             orig_f_pts = cv2.transform(f_pts, M_inv_affine).reshape(4, 2).astype(int)
             cv2.polylines(vis_frame, [orig_f_pts], isClosed=True, color=(0, 140, 255), thickness=2)
+
+        # 大傳票走 CV 輔助時 CV 看到的版面：框線 / 方框 / 單號框橘色，CV 補救讀的格子洋紅（線寬都一樣）。
+        # 只要解析器用了 CV 版面就畫（不管方向是 CV 還是 det 決定的，log 的 [CV輔助] 那行有寫）；
+        # 底線另外照舊畫紅色、畫在最上面
+        cv_overlay = ocr_data.get("cv_overlay")
+        if cv_overlay:
+            for key, closed, color, thick in (("lines", False, _CV_ORANGE, 2), ("boxes", True, _CV_ORANGE, 2),
+                                              ("rescued", True, _CV_MAGENTA, 2)):
+                for pts in cv_overlay.get(key) or ():
+                    p = cv2.transform(np.asarray(pts, dtype="float32").reshape(-1, 1, 2), M_inv_affine)
+                    cv2.polylines(vis_frame, [p.reshape(-1, 2).astype(np.int32)], closed, color, thick)
 
         # 傳票的菜單區域下界（OrderParser 找到的表格底線），紅線以下的文字不算品項
         menu_bottom_line = ocr_data.get("menu_bottom_line")

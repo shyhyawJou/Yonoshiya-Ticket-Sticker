@@ -44,6 +44,13 @@ DLA 模型載入守衛：分辨「APU 沒起來」與「模型檔本身有問題
   * 任何一次全部模型載入成功就把狀態清掉（`mark_ok()`），所以偶發一次的 APU
     問題永遠有完整的 reboot 額度，不會被幾個月前的計數擋住。
 
+畫面顯示
+--------
+這段期間串流還沒交給主迴圈，App 畫面原本是黑的，使用者以為是相機壞了。
+所以重開機前的倒數用 `set_notifier()` 註冊的 callback 每秒通知一次，
+沒有重開的情況（檔案問題 / 模型被換過 / 停用 / 超過上限）記在
+`last_failure()`，由 `app.py::main` 顯示在畫面上（見 manager/status_screen.py）。
+
 驗證用
 ------
 `DLA_GUARD_DRYRUN=1` 環境變數：照常判斷、照常寫 log 與狀態檔，但不真的重開機。
@@ -95,6 +102,38 @@ _settings = _Settings()
 
 # 這個 process 裡成功載入過的模型路徑，mark_ok() 用它寫指紋
 _loaded_paths: List[str] = []
+
+# 載入失敗而且「沒有重開機」時的原因，給 app.py 顯示在畫面上。
+# kind：model_file / model_changed / reboot_disabled / reboot_limit / dry_run
+_last_failure: Optional[Dict[str, Any]] = None
+
+# 重開機前倒數的通知對象（app.py 的狀態畫面）；沒設就只寫 log
+_notifier: Optional[Callable[[Dict[str, Any]], None]] = None
+
+
+def set_notifier(fn: Optional[Callable[[Dict[str, Any]], None]]) -> None:
+    """註冊倒數通知：fn({"kind": "reboot_countdown", "label", "remaining", "attempt", "max_reboots"})。"""
+    global _notifier
+    _notifier = fn
+
+
+def last_failure() -> Optional[Dict[str, Any]]:
+    """這個 process 最後一次「載入失敗但沒重開機」的原因；沒有回 None。"""
+    return dict(_last_failure) if _last_failure else None
+
+
+def _record_failure(kind: str, label: str, **extra: Any) -> None:
+    global _last_failure
+    _last_failure = {"kind": kind, "label": label, "max_reboots": _settings.max_reboots, **extra}
+
+
+def _notify(event: Dict[str, Any]) -> None:
+    if _notifier is None:
+        return
+    try:
+        _notifier(event)
+    except Exception as e:   # 畫面出不來不能擋住重開機
+        logger.debug(f"[dla_guard] 畫面通知失敗：{e}")
 
 
 def configure(
@@ -222,6 +261,7 @@ def load(factory: Callable[[str], Any], path: str, label: str) -> Any:
             f"[dla_guard] {label} 模型檔有問題，不重開機：{file_problem}。path={path}"
             f"（請檢查部署與 config.yaml 的 runtime.model 路徑）"
         )
+        _record_failure("model_file", label, path=path)
         raise FileNotFoundError(f"{label} 模型檔有問題（{file_problem}）: {path}")
 
     try:
@@ -276,6 +316,7 @@ def _handle_load_failure(label: str, path: str, err: Exception) -> None:
                 f"（指紋 {known_fp} -> {current_fp}），判定是模型檔的問題而不是 APU，"
                 f"不重開機。path={path} 原始錯誤：{err}"
             )
+            _record_failure("model_changed", label, path=path)
             return
 
     # 2. 沒開啟自動重開
@@ -285,6 +326,7 @@ def _handle_load_failure(label: str, path: str, err: Exception) -> None:
             f"但自動重開機已停用（dla_guard.enabled=false），只記錄不處理。"
             f"path={path} 原始錯誤：{err}"
         )
+        _record_failure("reboot_disabled", label, path=path)
         return
 
     # 3. 連續重開次數上限
@@ -304,6 +346,7 @@ def _handle_load_failure(label: str, path: str, err: Exception) -> None:
             f"**停止自動重開**，請人工到現場檢查。"
             f"path={path} 原始錯誤：{err}"
         )
+        _record_failure("reboot_limit", label, path=path, attempt=count)
         return
 
     # 4. 真的要重開了
@@ -328,9 +371,6 @@ def _handle_load_failure(label: str, path: str, err: Exception) -> None:
         f" path={path} 原始錯誤：{err}"
     )
 
-    if dry_run:
-        return
-
     # log 落地再重開，否則重開後查不到原因
     try:
         logger.complete()
@@ -338,7 +378,22 @@ def _handle_load_failure(label: str, path: str, err: Exception) -> None:
     except Exception:
         pass
 
-    time.sleep(_settings.delay_sec)
+    # 倒數期間每秒通知畫面（dry-run 也照樣倒數，畫面才測得到）
+    deadline = time.monotonic() + _settings.delay_sec
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        _notify({"kind": "reboot_countdown", "label": label, "remaining": remaining,
+                 "attempt": count, "max_reboots": _settings.max_reboots})
+        time.sleep(min(1.0, remaining))
+
+    if dry_run:
+        _record_failure("dry_run", label, path=path, attempt=count)
+        return
+
+    _notify({"kind": "reboot_countdown", "label": label, "remaining": 0,
+             "attempt": count, "max_reboots": _settings.max_reboots})
     _do_reboot()
 
 

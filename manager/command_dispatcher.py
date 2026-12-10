@@ -28,6 +28,7 @@ class CommandDispatcher:
             "img_reverse_xy": self._on_img_reverse_xy,
             "snapshot": self._on_snapshot,
             "record": self._on_manual_recording,
+            "continuous_record": self._on_continuous_recording,
             "preset_roi": self._on_preset_roi,
         }
 
@@ -99,8 +100,76 @@ class CommandDispatcher:
         else:
             logger.warning(f"不支援 {payload} 畫圖設定")
 
+    # 設定模式偵測回報（events/detection_snapshot）的間隔上下限，超出就 clamp
+    DET_REPORT_MIN_MS = 200
+    DET_REPORT_MAX_MS = 5000
+    DET_REPORT_DEFAULT_MS = 500
+
     def _on_mode_setting(self, payload: dict) -> None:
-        pass
+        """App 開 / 關相機設定面板：{"type":"stream","mode":"setting"|"detect", "det_report":{"interval_ms":500}}。
+
+        setting = 開始（或更新間隔）定時回報最新一幀的偵測結果到 events/detection_snapshot，
+        並把 MJPEG 串流切成相機原始解析度（stream_mode = "setting"，現場看對焦要看得清字）；
+        detect = 停止回報、串流切回 stream_size。沒有逾時，一直到收到 detect 或 app/online 0 為止。
+        只改 StreamManager 上的旗標，真正的 publish / 縮圖在主迴圈（app.py stream_frames）。
+        """
+        m = self.manager
+        if not isinstance(payload, dict):
+            logger.warning(f"[偵測回報] mode_setting 內容不是物件，略過: {payload!r}")
+            return
+        mode = payload.get("mode")
+        if mode == "detect":
+            self.stop_det_report("收到 mode_setting detect")
+            return
+        if mode != "setting":
+            logger.warning(f"[偵測回報] mode_setting 不支援的 mode={mode!r}，略過")
+            return
+
+        interval_ms = self.DET_REPORT_DEFAULT_MS
+        det_report = payload.get("det_report")
+        if det_report is not None:
+            if not isinstance(det_report, dict):
+                logger.warning(f"[偵測回報] det_report 不是物件，略過這個指令: {det_report!r}")
+                return
+            raw = det_report.get("interval_ms", self.DET_REPORT_DEFAULT_MS)
+            if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+                logger.warning(f"[偵測回報] det_report.interval_ms 不是數字，略過這個指令: {raw!r}")
+                return
+            interval_ms = int(raw)
+            clamped = min(max(interval_ms, self.DET_REPORT_MIN_MS), self.DET_REPORT_MAX_MS)
+            if clamped != interval_ms:
+                logger.warning(f"[偵測回報] interval_ms={interval_ms} 超出 "
+                               f"{self.DET_REPORT_MIN_MS}~{self.DET_REPORT_MAX_MS}，改用 {clamped}")
+                interval_ms = clamped
+
+        was_on = m.det_report_enabled
+        m.det_report_interval = interval_ms / 1000.0
+        if not was_on:
+            m.det_report_next_at = 0.0          # 下一幀馬上送第一包
+        m.det_report_enabled = True
+        logger.info(f"[偵測回報] {'更新間隔' if was_on else '開始'}：每 {interval_ms} ms 送一包 events/detection_snapshot")
+        if m.stream_mode != "setting":
+            m.stream_mode = "setting"
+            logger.info("[串流] 設定模式：MJPEG 改送相機原始解析度（看對焦）")
+
+    def stop_det_report(self, reason: str) -> None:
+        """離開設定模式（mode_setting detect / app/online 0 共用）：停止偵測回報、串流切回 stream_size"""
+        m = self.manager
+        if m.det_report_enabled:
+            m.det_report_enabled = False
+            logger.info(f"[偵測回報] 停止（{reason}）")
+        if m.stream_mode != "detect":
+            m.stream_mode = "detect"
+            logger.info(f"[串流] 回到偵測模式：MJPEG 縮回 {tuple(m.stream_size)}（{reason}）")
+
+    def on_app_online(self, payload) -> None:
+        """MQTT 執行緒：ocr/v1/app/online（retained，App crash / 斷線時 broker 代發 LWT 0）。
+        0 = App 不在了，停止偵測回報；1 不做事。"""
+        try:
+            if payload == 0 or payload == "0":
+                self.stop_det_report("App 離線（app/online 0）")
+        except Exception as e:
+            logger.warning(f"[偵測回報] app/online 處理失敗（略過）: {e!r}")
 
     def _on_snapshot(self, payload: dict) -> None:
         if payload["action"] != "capture":
@@ -127,6 +196,22 @@ class CommandDispatcher:
             m.stop_manual_recording(reason=reason)
         else:
             logger.warning(f"[RECORD] MQTT 收到未知 action: {payload}")
+
+    def _on_continuous_recording(self, payload: dict) -> None:
+        """連續錄影開關：{"action": "start" | "stop"}。
+
+        只改 StreamManager.continuous_enabled 並寫回 config.yaml（重啟後維持）；
+        停錄由主迴圈看到旗標後自己做（app.py 的 continuous_recorder.feed 那段）。
+        """
+        from config import save_continuous_record_enabled
+        action = payload.get("action")
+        if action not in ("start", "stop"):
+            logger.warning(f"[continuous_recorder] MQTT 收到未知 action: {payload}")
+            return
+        m = self.manager
+        m.continuous_enabled = action == "start"
+        logger.info(f"[continuous_recorder] MQTT 設定連續錄影: {action}")
+        save_continuous_record_enabled(m.task.cfg, m.continuous_enabled)
 
     def _on_preset_roi(self, payload: dict) -> None:
         """

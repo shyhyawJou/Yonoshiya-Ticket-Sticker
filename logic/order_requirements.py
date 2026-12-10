@@ -60,7 +60,8 @@ class OrderRequirements:
             )
         # 最近一次解析出的替換與「錨不到的修飾列」，供 TICKET_READY 回報
         self.last_substitutions: List[dict] = []
-        # 最近一次解析出「不在顯示清單、但貼了也收」的品項（show_removed: optional），記到 tray.optional_items
+        # 最近一次解析出「不在顯示清單、但貼了也收」的品項（換湯 show_removed: optional 的 みそ汁、
+        # 原味 サラダ 的一般貼紙），記到 tray.optional_items
         self.last_optional_items: Counter = Counter()
         self.last_unattached_modifiers: List[dict] = []
         # 最近一次解析：每一列傳票品項轉成哪些貼紙（[傳票→貼紙] 那行 log 用）
@@ -68,6 +69,52 @@ class OrderRequirements:
 
         # 最近一次展開時數量未確認的品名（開單時放進 TICKET_READY 的 unconfirmed_quantity）
         self.last_unconfirmed_quantity: List[str] = []
+
+        # 沙拉日期標籤（readers/date_label.py::DateLabelReader，TrayStateMachine 注入）。
+        # None = 關閉（其他品牌、label.yaml 關掉），展開時不加日期標籤的需求。
+        self.salad_label = None
+
+    def _add_salad_label(self, variant_counters, union: Counter, primary_counts: Counter) -> Counter:
+        """每份沙拉都要一張日期標籤（2026-12-02 客戶確認，少一張就 NG）。就地改三份輸出：
+
+          combos   每份沙拉（原味 + 口味）加一張 label_item；原味 サラダ 的一般貼紙拿掉
+                   （日期標籤取代它，不算完成條件）
+          display  原味 サラダ 那一行換成 label_item；口味沙拉照常列，後面多一行 label_item
+          union    加上 label_item；原味 サラダ 留著（一般貼紙貼了也收，不報錯誤品項）
+
+        回傳原味 サラダ 一般貼紙的份數：貼了也收、但不在前端清單上的品項，呼叫端記到
+        tray.optional_items（跟換湯 optional 的 みそ汁 同一套，ITEM_CHECKED 不報它）。
+        """
+        lab = self.salad_label
+        if lab is None:
+            return Counter()
+        plain, label, salads = lab.item, lab.label_item, lab.items
+
+        def portions(counter) -> int:
+            return sum(n for sub, n in counter.items() if sub in salads)
+
+        need = 0
+        for counter in variant_counters:
+            n = portions(counter)
+            need = max(need, n)
+            counter.pop(plain, None)
+            if n:
+                counter[label] += n
+        if need:
+            union[label] = max(union[label], need)
+
+        optional: Counter = Counter()
+        if portions(primary_counts):
+            rows = list(primary_counts.items())
+            primary_counts.clear()
+            for sub, n in rows:
+                if sub == plain:
+                    optional[plain] += n
+                else:
+                    primary_counts[sub] += n
+                if sub in salads:
+                    primary_counts[label] += n
+        return optional
 
     def update_confirmed_count(self, tray: Tray, item_name: str) -> bool:
         """
@@ -375,6 +422,12 @@ class OrderRequirements:
         groups: List[List[Counter]] = []
         report_alias: Dict[str, str] = {}
 
+        # 取消列（負數量）應該已由呼叫端扣掉（readers/cancellations.py）；漏扣的不能當成品項展開
+        stray = [(n, q) for n, q in parsed_items if q is not None and q < 0]
+        if stray:
+            logger.warning(f"[取消品項] 展開時還有沒扣掉的取消列 {stray}，略過（呼叫端應先 net_cancellations）")
+            parsed_items = [(n, q) for n, q in parsed_items if q is None or q >= 0]
+
         # 先依傳票順序解析修飾列並完成錨定。parsed_items 的 index 就是傳票的
         # 上下順序（ticket_layout.group_rows 已按 cy 排序），所以這裡不需要
         # 任何 bbox 座標。
@@ -505,6 +558,10 @@ class OrderRequirements:
                     f"扣除 {dict(removed)}（軸={mod.axis}，被刪的{self.modifier_knowledge.removed_mode(mod.axis)}）"
                 )
 
+            # 沙拉日期標籤：每份沙拉一張，原味 サラダ 由日期標籤取代（見 _add_salad_label）
+            salad_optional = self._add_salad_label(variant_counters, union, primary_counts)
+            self.last_optional_items.update(salad_optional)
+
             for sub, count in union.items():
                 expanded_expected_items.extend([sub] * count)
             for sub, count in primary_counts.items():
@@ -514,7 +571,11 @@ class OrderRequirements:
             self.last_mapping_lines.append(self.describe_mapping(
                 item_name, item_num, primary_counts, union, variants, is_spelling_group,
                 self.last_substitutions[subs_before:],
-            ) + size_note)
+            ) + size_note + (
+                f"（每份沙拉要一張 {self.salad_label.label_item}"
+                + (f"；{'、'.join(salad_optional)} 一般貼紙由它取代，貼了也收" if salad_optional else "")
+                + "）" if self.salad_label is not None and union.get(self.salad_label.label_item) else ""
+            ))
 
         self.last_unconfirmed_quantity = unconfirmed
         return (expanded_expected_items, expected_items_list,
@@ -523,18 +584,24 @@ class OrderRequirements:
     def recompute_expected_combos(self, tray) -> None:
         """從目前還活著的貢獻者重算整筆訂單的組合假設。
 
-        假設記在貢獻者（tray.ticket / 各 extra_ticket）身上，所以候選票離開時
+        假設記在貢獻者（主位那張 / 各候選票）身上，所以候選票離開時
         只要重算一次就能精準扣掉它的貢獻，不需要做「反向笛卡兒積」這種不可逆
         的運算。
+
+        只算開單那一類（tray.opened_by：大傳票或小傳票）。另一類是副票，它們也有
+        contributed_combos（訂單結束時算副票自己會不會完成用），但絕不能算進訂單。
         """
-        sources: List[List[Counter]] = []
-        if tray.ticket is not None and getattr(tray.ticket, "contributed_combos", None):
-            sources.append(tray.ticket.contributed_combos)
-        for et in tray.extra_tickets:
-            if (et.is_ticket_merged
-                    and not et.has_notified_missing
-                    and getattr(et, "contributed_combos", None)):
-                sources.append(et.contributed_combos)
+        kind = getattr(tray, "opened_by", None) or "ticket"
+        if kind == "ticket":
+            # 主位大傳票照舊：有貢獻就算（apply_ticket_result 先算組合才標 is_ticket_merged）
+            items = ([tray.ticket] if tray.ticket is not None else []) + [
+                et for et in tray.extra_tickets if et.is_ticket_merged and not et.has_notified_missing
+            ]
+        else:
+            items = tray.accepted_items(kind)
+        sources: List[List[Counter]] = [
+            t.contributed_combos for t in items if getattr(t, "contributed_combos", None)
+        ]
         tray.expected_combos = self.cartesian_merge(sources)
 
     def resolve_effective_combo(self, tray, counts) -> Counter:

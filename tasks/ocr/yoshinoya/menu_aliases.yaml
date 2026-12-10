@@ -73,9 +73,13 @@ equivalents:
   - group: [ご飯大盛, ご飯大盛り]
     decided_by: chris.fan
     decided_at: 2026-10-20
-  - group: [マヨソース, マヨネーズ]
+  - group: [マヨソース, マヨネーズ, マヨンース]
     decided_by: chris.fan
     decided_at: 2026-11-04
+    # 2026-12-09：貼紙印 マヨソース，前端顯示也用它（原本照「傳票也在用的寫法」挑成 マヨネーズ）。
+    # 只改貼紙側：傳票池沒有 マヨソース 這個寫法，傳票品名維持 マヨネーズ。醬料包（cream_front/back）
+    # 的品名啟動時也換成這個代表名（TrayStateMachine），known_class_items.py 不用改
+    display: マヨソース
   - group: [ごまドレ, ごまドレッシング]
     decided_by: chris.fan
     decided_at: 2026-11-04
@@ -94,7 +98,9 @@ equivalents:
     decided_at: 2026-11-10
     note: |
       同一張貼紙，TP（トッピング）只是來源代號。`TPオム玉子(持帰り)` 要能扣掉 D)オム･牛ハヤシ 附的 オム玉子。
-      不加 display：display 對傳票池也生效，會把傳票品名 TPオム玉子 一起改名成 オム玉子。
+      不加 display：display 對傳票池也生效，會把傳票品名 TPオム玉子 一起改名成 オム玉子
+      （2026-12-09 起 display 只在該池真的有那個寫法時才生效；傳票池沒有 オム玉子，所以現在加
+      display: オム玉子 只會改前端顯示、不會改傳票品名。要不要加另外決定）。
       代表名照預設挑傳票也在用的寫法（TPオム玉子）。
 
 # 人工判定「這些寫法不是同一道菜」。寫進來之後就不會再被詢問。

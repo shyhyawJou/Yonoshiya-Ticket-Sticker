@@ -2,7 +2,9 @@
 readers/ticket.py
 =================
 大傳票的 OCR 結果怎麼套用到訂單：主票開單（TICKET_READY、開始錄影）、
-第二張傳票（同一筆訂單的另一張紙才合併，被移動的同一張只接回位置）、數量異常整張作廢。
+第二張傳票（同一筆訂單的另一張紙才合併，被移動的同一張只接回位置；規則跟小傳票共用，
+見 readers/candidates.py）、數量異常整張作廢。小傳票開的單裡，大傳票是副票：照樣讀、
+照樣判斷，但只記 log（apply_secondary_ticket_result / apply_extra_ticket_result）。
 
 傳票文字本身怎麼解析是 TicketParser 的事（各品牌的 order_parser.py，見 readers/base.py），這裡拿它的
 (品項, 單號) 結果做業務判斷；品項怎麼換算成待核對的貼紙交給 OrderRequirements。
@@ -16,27 +18,17 @@ from typing import Optional
 
 from loguru import logger
 
-from logic.models import TrayState
+from logic.models import STUB_KIND, TICKET_KIND, TrayState
+from logic.readers import cancellations
+from logic.readers import secondary as sec
 from logic.order_requirements import OrderRequirements
 from logic.readers.base import TicketParser, find_task_item
+from logic.readers.candidates import (
+    MOVED, OTHER_ORDER, SECONDARY_MAX_READS, anchor_moved, classify_candidate, merge_into_order,
+    record_secondary,
+)
 from logic.readers.debug_hooks import NO_DEBUG
 from utils.clip_video import get_now_iso_str
-
-
-def order_number_key(order_number) -> Optional[tuple]:
-    """
-    把單號轉成可比較的形式：'50' -> (50,)、'50-01' -> (50, 1)。
-
-    以數字比較，'50-1' 跟 '50-01'、'050' 跟 '50' 視為同一個單號（OCR 對前導零
-    不穩）。讀不到（None）或狀態機的「未確認」佔位 '000' 回傳 None —— 未知的
-    單號不能拿來判斷任何事。
-    """
-    if not order_number or order_number == "000":
-        return None
-    try:
-        return tuple(int(part) for part in str(order_number).split("-"))
-    except ValueError:
-        return None
 
 
 class TicketReader:
@@ -51,17 +43,6 @@ class TicketReader:
         self.on_recording_start = on_recording_start or (lambda reason="": None)
         # 除錯總覽圖的收集 hooks，由 TrayStateMachine 注入；沒注入時是 no-op（見 readers/debug_hooks.py）
         self.debug = NO_DEBUG
-
-    def ticket_contributors(self, tray, exclude) -> list:
-        """這筆訂單已經確認過的每一張紙：主票 + 已合併的候選票（不含 exclude）"""
-        contributors = []
-        if tray.ticket is not None and tray.ticket is not exclude:
-            contributors.append(tray.ticket)
-        for et in tray.extra_tickets:
-            if et is exclude or not et.is_ticket_merged:
-                continue
-            contributors.append(et)
-        return contributors
 
     def find_anomaly(self, parsed_items) -> Optional[str]:
         """
@@ -106,8 +87,10 @@ class TicketReader:
             parsed_items = []
 
         if parsed_items:
+            # 取消品項（負數量）先從這張紙自己的品項扣掉；扣不完的留在 parsed_items，之後有紙合併再扣
             expanded_expected_items, expected_items_list, combos, report_alias = \
-                self.requirements.expand_parsed_items(parsed_items)
+                self.requirements.expand_parsed_items(
+                    cancellations.net_single_paper(parsed_items, f"tray={tray_id} 大傳票開單"))
 
             tray.expected_items = expanded_expected_items
             tray.expected_items_display = expected_items_list
@@ -129,6 +112,7 @@ class TicketReader:
             # 污染 tray.ticket.contributed_display，造成扣除時範圍算錯
             tray.ticket.contributed_display = list(expected_items_list)
             tray.ticket.is_ticket_merged = True
+            tray.opened_by = TICKET_KIND   # 大傳票是主票；之後的小傳票都是副票，只記 log
             tray.start_time_str = get_now_iso_str(time.time(), utc=False)
             tray.order_started_mono = time.monotonic()   # 訂單超時從這裡起算（LogicEngine._finalize_missing_trays）
 
@@ -176,6 +160,54 @@ class TicketReader:
                 tray.ticket.stable_frames = 0
             tray.state = TrayState.WAITING_TICKET
 
+    def apply_secondary_ticket_result(self, tray, tray_id, frame_crop, dt_boxes, rec_res, is_flip):
+        """小傳票開的單（大傳票是副票）：主位大傳票讀出來只記錄，不動訂單、不送 MQTT。
+
+        前提是主號跟主票（小傳票）相同（readers/secondary.py::same_order_as_primary）：
+        單號不同 / 讀不出來最多讀 SECONDARY_MAX_READS 次，仍對不上就是別筆，不拿來比對。
+        通過的話品項照樣展開（換湯、size 列、持帰り… 規則全套），記在這張紙上，之後每張貼紙
+        與訂單結束時都拿它比一次（readers/secondary.py）。
+        """
+        ticket = tray.ticket
+        if ticket is None:
+            return
+        ticket.is_ocr_busy = False
+        ticket.last_result_mono = time.monotonic()
+
+        parsed_items, order_number = self.order_parser.parse(frame_crop, dt_boxes, rec_res, is_flip)
+        anomaly = self.find_anomaly(parsed_items)
+        same, number_why = sec.same_order_as_primary(tray, order_number)
+        if anomaly or not parsed_items or not same:
+            if not same:
+                why = number_why
+            else:
+                why = f"內容異常（{anomaly}）" if anomaly else "沒有解析出品項"
+            gave_up = ticket.ocr_reads >= SECONDARY_MAX_READS
+            if gave_up:
+                ticket.is_checked = True
+            else:
+                ticket.stable_frames = 0
+            retry = None if gave_up else f"第 {ticket.ocr_reads}/{SECONDARY_MAX_READS} 次"
+            if not same:
+                sec.log_rejected(tray, TICKET_KIND, ticket, order_number, why, retry=retry)
+            else:
+                ticket.secondary_note = f"{sec.paper_text(TICKET_KIND, order_number)}（{why}）"
+                sec.sec_log("讀取", f"{why}，" + (f"等待重讀（{retry}）" if retry else
+                                                  f"讀 {ticket.ocr_reads} 次仍失敗，不再重讀")
+                            + f"｜{sec.paper_text(TICKET_KIND, order_number)}，{sec.primary_text(tray)}"
+                            + f"｜解析={parsed_items}")
+            self.debug.ticket(tray_id, "ticket_extra", frame_crop, dt_boxes, rec_res, order_number,
+                              parsed_items, accepted=False, outcome=f"副票（大傳票）{why}", tray=tray)
+            return
+
+        display = record_secondary(self.requirements, ticket, parsed_items, order_number, tray)
+        ticket.is_checked = True
+        ticket.secondary_note = None
+        sec.log_accepted(self.requirements, tray, TICKET_KIND, order_number, display)
+        self.debug.ticket(tray_id, "ticket_extra", frame_crop, dt_boxes, rec_res, order_number,
+                          parsed_items, accepted=False, outcome="小傳票已開單，大傳票是副票：只記錄不合併",
+                          tray=tray)
+
     def apply_extra_ticket_result(self, tray, tray_id, frame_crop, dt_boxes, rec_res, is_flip, task_bbox,
                                   target=None):
         target = find_task_item(tray.extra_tickets, task_bbox, target)
@@ -199,45 +231,33 @@ class TicketReader:
         dbg_ev = self.debug.ticket(tray_id, "ticket_extra", frame_crop, dt_boxes, rec_res, order_number,
                                    parsed_items, accepted=False, outcome="(處理中)", tray=tray)
 
-        # --- 1. 主號（連字號前那段）不同 = 別筆訂單 ---
-        # 50、50-01、50-02 是同一筆訂單（-01、-02 是加點單）。讀不到單號或主票
-        # 單號未確認（'000'）時無從判斷，一樣淘汰。
-        new_key = order_number_key(order_number)
-        order_key = order_number_key(tray.order_number)
-        if new_key is None or order_key is None or new_key[0] != order_key[0]:
-            logger.warning(f"[tray_state_machine] 第二張 ticket 單號 {order_number} 與目前訂單 {tray.order_number} 不同，忽略合併")
+        # 小傳票開的單：大傳票全部是副票，候選票照同一套規則判斷，但只記在紙上、不進訂單
+        secondary = tray.opened_by == STUB_KIND
+
+        # 候選票的三條規則（別筆訂單 / 被移動 / 另一張紙）見 readers/candidates.py，大小傳票共用
+        verdict, info = classify_candidate(tray, TICKET_KIND, target, order_number)
+        if verdict == OTHER_ORDER:
+            if secondary:
+                # 主號跟主票（小傳票）不同 = 別筆訂單，不拿來比對
+                sec.log_rejected(tray, TICKET_KIND, target, order_number,
+                                 sec.same_order_as_primary(tray, order_number)[1])
+            else:
+                logger.warning(f"[tray_state_machine] 第二張 ticket 單號 {order_number} 與目前訂單 {tray.order_number} 不同，忽略合併")
             self.debug.set(dbg_ev, outcome=f"忽略: 單號 {order_number} 與目前訂單 {tray.order_number} 不同（別筆訂單 / 單號未確認）")
             tray.extra_tickets.remove(target)  # 直接淘汰，避免每幀重送 OCR
             return
 
-        # --- 2. 是另一張紙，還是已知那張被拿起來移動了？ ---
-        # 一張紙移動不會換單號，所以單號跟每一張已知的票都不同（50 之後來了
-        # 50-01）就一定是另一張紙。單號跟某張已知的票完全相同時才分不出來：
-        # 長單會印出兩張同號傳票。這時看這張候選在追蹤期間有沒有跟「每一張同號
-        # 的票」在同一幀一起被偵測到（seen_with，由 SingleOrderTracker 記錄）——
-        # 同時出現過就是兩張紙；有任何一張同號的票從沒跟它同時出現，就是那張被
-        # 移到這裡來了。
-        # 不再比對兩次 OCR 的內容像不像：同一張票第一次漏讀一行、移動後重讀
-        # 讀全了，內容就會「不像」，以前因此被當成第二張而重複疊加品項
-        # （2026-10-13 實驗機單號 87：から揚げ3個 被算成 2 份）。
-        contributors = self.ticket_contributors(tray, exclude=target)
-        same_number = [c for c in contributors if order_number_key(c.order_number) == new_key]
-        relocated_from = [c for c in same_number if id(c) not in target.seen_with]
-        if relocated_from:
-            # 剛被拿起來的那張消失最短；很久以前就離開的同號票 missing_count 會大很多
-            missing = [c for c in relocated_from if c.missing_count > 0]
-            anchor = min(missing or relocated_from, key=lambda c: c.missing_count)
-            logger.info(
-                f"[tray_state_machine] tray={tray_id} 候選 ticket 單號 {order_number} "
-                f"從沒跟同號的既有傳票同時出現，判定為同一張票被移動："
-                f"位置接回{'主票' if anchor is tray.ticket else '已合併的候選票'}"
-                f"(missing_count={anchor.missing_count})，不加品項"
-            )
-            anchor.bbox = target.bbox
-            anchor.xywhr = target.xywhr
-            anchor.missing_count = 0
-            anchor.is_missing = False
-            anchor.has_notified_missing = False
+        if verdict == MOVED:
+            anchor = info
+            msg = (f"候選 ticket 單號 {order_number} "
+                   f"從沒跟同號的既有傳票同時出現，判定為同一張票被移動："
+                   f"位置接回{'主位' if anchor is tray.ticket else '已合併的候選票'}"
+                   f"(missing_count={anchor.missing_count})，不加品項")
+            if secondary:
+                sec.sec_log("讀取", f"同一張被移動，位置接回｜大傳票 {order_number}，{sec.primary_text(tray)}")
+            else:
+                logger.info(f"[tray_state_machine] tray={tray_id} {msg}")
+            anchor_moved(anchor, target)
             self.debug.set(dbg_ev, outcome="同一張票被移動：位置接回既有傳票，不加品項")
             tray.extra_tickets.remove(target)
             return
@@ -245,7 +265,10 @@ class TicketReader:
         if not parsed_items:
             # 確定是另一張紙但一個品項都沒讀到：當成讀取失敗淘汰、重新偵測。
             # 合併一份空內容會把它標成已處理，之後就再也不會重讀。
-            logger.warning(f"[tray_state_machine] 第二張 ticket 單號 {order_number} 沒有解析出品項，淘汰後重新偵測")
+            if secondary:
+                sec.sec_log("讀取", f"沒有解析出品項，淘汰後重新偵測｜候選大傳票 {order_number}，{sec.primary_text(tray)}")
+            else:
+                logger.warning(f"[tray_state_machine] 第二張 ticket 單號 {order_number} 沒有解析出品項，淘汰後重新偵測")
             self.debug.set(dbg_ev, outcome="淘汰: 另一張紙但沒有解析出任何品項")
             tray.extra_tickets.remove(target)
             return
@@ -254,45 +277,28 @@ class TicketReader:
         if anomaly:
             # 只淘汰這張候選票，進行中的訂單不動。票還在畫面上的話，下一幀
             # 會被當成新候選重新累積穩定幀數、重新 OCR。
-            logger.warning(
-                f"[ticket_guard] tray={tray_id} 第二張 ticket 內容異常（{anomaly}），淘汰後重新偵測。"
-                f"單號={order_number} 解析={parsed_items}"
-            )
+            if secondary:
+                sec.sec_log("讀取", f"內容異常（{anomaly}），淘汰後重新偵測｜候選大傳票 {order_number}，"
+                                    f"{sec.primary_text(tray)}｜解析={parsed_items}")
+            else:
+                logger.warning(
+                    f"[ticket_guard] tray={tray_id} 第二張 ticket 內容異常（{anomaly}），淘汰後重新偵測。"
+                    f"單號={order_number} 解析={parsed_items}"
+                )
             self.debug.set(dbg_ev, outcome=f"淘汰: 內容異常（{anomaly}）")
             tray.extra_tickets.remove(target)
             return
 
-        # --- 3. 另一張紙：品項疊加 ---
-        reason = "單號不同的另一張（原單/加點單）" if not same_number else "同號的另一張傳票（曾同時出現）"
+        reason = info
+        if secondary:
+            display = record_secondary(self.requirements, target, parsed_items, order_number, tray)
+            sec.log_accepted(self.requirements, tray, TICKET_KIND, order_number, display,
+                             reason=f"候選票：{reason}")
+            self.debug.set(dbg_ev, outcome=f"副票（大傳票）{reason}：只記錄不合併")
+            return
+
+        # --- 另一張紙：品項疊加 ---
         logger.info(f"[tray_state_machine] tray={tray_id} 候選 ticket 單號 {order_number} 判定為{reason}，合併品項")
-
-        expanded_expected_items, expected_items_list, combos, report_alias = \
-            self.requirements.expand_parsed_items(parsed_items)
-        self.requirements.log_mapping(tray_id, order_number, expected_items_list, tag="（第二張合併）")
-
-        tray.expected_items.extend(expanded_expected_items) # ex: ["菜單名"]
-        tray.expected_items_display.extend(expected_items_list) # ex: [{"菜單名": 數量}]
-        target.contributed_display = expected_items_list
-        target.contributed_combos = combos
-        target.order_number = order_number
-        target.parsed_items = list(parsed_items)
-        tray.report_alias.update(report_alias)   # 第二張票只追加，不覆蓋主票的
-        for item, n in self.requirements.last_optional_items.items():
-            tray.optional_items[item] = tray.optional_items.get(item, 0) + n
-
-        target.is_ticket_merged = True  # 保留在 extra_tickets 裡，供之後「主 ticket 消失頂替」使用
-        # 兩張票的假設要做笛卡兒積：各自可能有多個變體
-        self.requirements.recompute_expected_combos(tray)
-
-        if tray.state == TrayState.COMPLETED:
-            tray.state = TrayState.WAITING_STICKERS  # 加了新品項，不再算完成
+        merge_into_order(self.requirements, self.bus, tray, tray_id, target, parsed_items, order_number,
+                         label="ticket")
         self.debug.set(dbg_ev, tray=tray, accepted=True, outcome=f"合併品項：{reason}")
-
-        logger.info(f"[tray_state_machine] ticket 單號 {order_number} 品項追加合併完成, 並發送資訊: {tray.expected_items_display}")
-        # 直接複用 TICKET_READY，整包覆寫 expected_items，前端不用新增事件處理
-        self.bus.publish_det_status({
-            "tray_id": tray_id,
-            "status": "TICKET_READY",
-            "expected_items": tray.expected_items_display,
-            "order_number": tray.order_number,
-        })

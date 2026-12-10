@@ -8,7 +8,7 @@ stub_cv_det.py
    - estimate_document_roi       : 利用亮度分佈與直線角度緊密鎖定白紙單據 ROI (cx, cy, w, h, r)
    - refine_stub_detection_roi   : 對已偵測到的 stub 框進行白紙邊界緊貼修正
    - generate_stub_candidates    : 當僅偵測到主傳票（order_ticket）而漏檢 stub 時，推算頂部候選框
-   - enhance_stub_detections     : MMR 階段統一呼叫入口（支援 Detection 物件與 list 兩種格式）
+   - enhance_stub_detections     : MMR 階段統一呼叫入口（Detection 物件清單，類別用名稱判斷）
 
 2. OCR 文字/數量欄偵測階段（分隔線、漏檢細長數字墨跡、垂直對齊數量欄補框）：
    - find_horizontal_lines       : 形態學水平開運算尋找表頭與品項區之間的水平分隔線 Y 座標
@@ -202,24 +202,17 @@ def refine_stub_detection_roi(
     return [new_cx, new_cy, float(rw), float(rh), float(new_r), conf, float(int(cls_id))]
 
 
-def generate_stub_candidates(
-    img: np.ndarray,
-    detections: list,
-    ticket_cls_id: int = 4,
-    stub_cls_id: int = 9,
-) -> list:
+def generate_stub_candidates(ticket_boxes: Sequence[Sequence[float]]) -> List[List[float]]:
     """
-    當 MMR 只偵測到主傳票（order_ticket, cls 4）而漏檢客戶聯（small_order_ticket, cls 9）時，
-    從主傳票框的頂部區域估算 small_order_ticket 候選框。
-    """
-    has_stub = any(int(d[6]) == stub_cls_id for d in detections if len(d) >= 7)
-    if has_stub:
-        return []
+    當 MMR 只偵測到主傳票（order_ticket）而漏檢客戶聯（small_order_ticket）時，
+    從主傳票框的頂部區域估算客戶聯候選框。
 
-    tickets = [d for d in detections if len(d) >= 7 and int(d[6]) == ticket_cls_id]
-    candidates = []
-    for t in tickets:
-        cx, cy, w, h, r, conf, _ = t[:7]
+    ticket_boxes: 主傳票的旋轉框 [(cx, cy, w, h, r), ...]
+    回傳: [[cx, cy, w, h, r, conf], ...]（類別由呼叫端決定，這裡不碰類別 id）
+    """
+    candidates: List[List[float]] = []
+    for t in ticket_boxes:
+        cx, cy, w, h, r = (float(v) for v in t[:5])
         long_side = max(w, h)
         short_side = min(w, h)
         if long_side < 60:
@@ -228,121 +221,87 @@ def generate_stub_candidates(
         stub_w = short_side * 1.02
         offset = (long_side - stub_h) * 0.35
         new_cy = max(stub_h / 2.0, cy - offset)
-        candidates.append([
-            float(cx), float(new_cy), float(stub_w), float(stub_h),
-            float(r), 0.55, float(stub_cls_id)
-        ])
+        candidates.append([cx, float(new_cy), float(stub_w), float(stub_h), r, 0.55])
     return candidates
 
 
 def enhance_stub_detections(
     img: Optional[np.ndarray],
-    detections: list,
-    stub_cls_id: int = 9,
-    ticket_cls_id: int = 4,
+    detections: Sequence[Detection],
+    stub_cls_id: int,
     stub_cls_name: str = "small_order_ticket",
     ticket_cls_name: str = "order_ticket",
     enable_candidate_fallback: bool = False,
     enable_full_image_fallback: bool = False,
     enable_roi_refinement: bool = False,
-) -> list:
+) -> List[Detection]:
     """
-    MMR 階段的 stub CV 補強統一入口（同時支援 Detection 物件清單與 [cx, cy, w, h, r, conf, cls_id] 陣列）：
+    MMR 階段的 stub CV 補強統一入口：
     1. 若開啟 enable_roi_refinement，對已偵測到的 small_order_ticket 框做白紙邊界緊貼修正。
     2. 若畫面沒有偵測到 small_order_ticket：
        - 若開啟 enable_candidate_fallback 且有主傳票，從主傳票頂部推算 stub 候選框。
        - 若開啟 enable_full_image_fallback 且完全無任何偵測框，對全圖用 estimate_document_roi 鎖定白紙單據。
     回傳更新後的 detections 清單。
+
+    類別一律用名稱（cls_name）判斷，跟 logic_engine 分類偵測框的方式一致。stub_cls_id 只拿來填
+    CV 補出來的框的 cls_id 欄位，由呼叫端從 classes.yaml 用名稱查出來傳入，這裡不寫死。
     """
+    out: List[Detection] = list(detections or [])
     if img is None or img.size == 0:
-        return list(detections) if detections else []
+        return out
     if not (enable_candidate_fallback or enable_full_image_fallback or enable_roi_refinement):
-        return list(detections) if detections else []
+        return out
 
-    is_det_obj = bool(detections and isinstance(detections[0], Detection))
-    if is_det_obj or not detections:
-        out_objs: List[Detection] = list(detections or [])
-        has_stub = any(d.cls_name == stub_cls_name or d.cls_id == stub_cls_id for d in out_objs)
+    has_stub = any(d.cls_name == stub_cls_name for d in out)
 
-        if has_stub and enable_roi_refinement:
-            refined: List[Detection] = []
-            for d in out_objs:
-                if d.cls_name == stub_cls_name or d.cls_id == stub_cls_id:
-                    cx, cy, w, h, r = d.xywhr
-                    raw_box = [cx, cy, w, h, r, d.conf, d.cls_id]
-                    ncx, ncy, nw, nh, nr, nconf, ncls = refine_stub_detection_roi(img, raw_box)
-                    refined.append(
-                        Detection(
-                            xyxy=xywhr_to_xyxy8(ncx, ncy, nw, nh, nr),
-                            xywhr=(ncx, ncy, nw, nh, nr),
-                            cls_id=int(ncls),
-                            cls_name=d.cls_name,
-                            conf=float(nconf),
-                            frame_id=d.frame_id,
-                        )
-                    )
-                else:
-                    refined.append(d)
-            return refined
-
-        if not has_stub and enable_candidate_fallback:
-            raw_tickets = [
-                [*d.xywhr, d.conf, ticket_cls_id]
-                for d in out_objs
-                if d.cls_name == ticket_cls_name or d.cls_id == ticket_cls_id
-            ]
-            cands = generate_stub_candidates(
-                img, raw_tickets, ticket_cls_id=ticket_cls_id, stub_cls_id=stub_cls_id
-            )
-            for c in cands:
-                ncx, ncy, nw, nh, nr, nconf, ncls = c
-                out_objs.append(
+    if has_stub and enable_roi_refinement:
+        refined: List[Detection] = []
+        for d in out:
+            if d.cls_name == stub_cls_name:
+                cx, cy, w, h, r = d.xywhr
+                raw_box = [cx, cy, w, h, r, d.conf, d.cls_id]
+                ncx, ncy, nw, nh, nr, nconf, _ = refine_stub_detection_roi(img, raw_box)
+                refined.append(
                     Detection(
                         xyxy=xywhr_to_xyxy8(ncx, ncy, nw, nh, nr),
                         xywhr=(ncx, ncy, nw, nh, nr),
-                        cls_id=int(ncls),
-                        cls_name=stub_cls_name,
+                        cls_id=d.cls_id,
+                        cls_name=d.cls_name,
                         conf=float(nconf),
+                        frame_id=d.frame_id,
                     )
                 )
-            if cands:
-                has_stub = True
+            else:
+                refined.append(d)
+        return refined
 
-        if not has_stub and not out_objs and enable_full_image_fallback:
-            ncx, ncy, nw, nh, nr = estimate_document_roi(img)
-            out_objs.append(
+    if not has_stub and enable_candidate_fallback:
+        ticket_boxes = [d.xywhr for d in out if d.cls_name == ticket_cls_name]
+        cands = generate_stub_candidates(ticket_boxes)
+        for ncx, ncy, nw, nh, nr, nconf in cands:
+            out.append(
                 Detection(
                     xyxy=xywhr_to_xyxy8(ncx, ncy, nw, nh, nr),
                     xywhr=(ncx, ncy, nw, nh, nr),
-                    cls_id=stub_cls_id,
+                    cls_id=int(stub_cls_id),
                     cls_name=stub_cls_name,
-                    conf=0.95,
+                    conf=float(nconf),
                 )
             )
-        return out_objs
-
-    # 原始 [cx, cy, w, h, r, conf, cls_id] 格式
-    out = [list(d) for d in (detections or [])]
-    has_stub = any(len(d) >= 7 and int(d[6]) == stub_cls_id for d in out)
-
-    if has_stub and enable_roi_refinement:
-        for i, d in enumerate(out):
-            if len(d) >= 7 and int(d[6]) == stub_cls_id:
-                out[i] = refine_stub_detection_roi(img, d)
-        return out
-
-    if not has_stub and enable_candidate_fallback:
-        cands = generate_stub_candidates(
-            img, out, ticket_cls_id=ticket_cls_id, stub_cls_id=stub_cls_id
-        )
         if cands:
-            out.extend(cands)
             has_stub = True
 
     if not has_stub and not out and enable_full_image_fallback:
-        cx, cy, rw, rh, rr = estimate_document_roi(img)
-        out.append([cx, cy, rw, rh, rr, 0.95, float(stub_cls_id)])
-
+        ncx, ncy, nw, nh, nr = estimate_document_roi(img)
+        out.append(
+            Detection(
+                xyxy=xywhr_to_xyxy8(ncx, ncy, nw, nh, nr),
+                xywhr=(ncx, ncy, nw, nh, nr),
+                cls_id=int(stub_cls_id),
+                cls_name=stub_cls_name,
+                conf=0.95,
+            )
+        )
     return out
 
 

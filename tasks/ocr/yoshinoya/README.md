@@ -177,12 +177,37 @@ thresholds:
 | `ticket_leave_frame` | 傳票離開判定幀數（`finalize_mode: ticket_leave` 時用；`order_guard` 超時收尾後，傳票也要連續消失這麼多幀才重新接單） | — |
 | `k_container_fail` / `k_container_new` | 餐盤消失 / 新增的確認幀數（**只有 `tray` 模式用到**） | — |
 | `still_shift_ratio` | 靜止判定（選填，預設 `0` = 關閉）。相鄰兩幀中心位移超過**框短邊的這個比例**就算還在動，`n_settle_frame` 的累積歸零 —— 避免紙被推動中就送 OCR 拍到糊字 | 例 `0.03` = 3%。太小：框本身的抖動就會一直歸零，OCR 遲遲不觸發；看 log 的 `[OCR#n ■ …]` 那行的「移動重置 N 次」與「出現→送OCR」秒數校正（逐次的 `[still] … 累積 N 幀後移動（位移 x%）` 改在 DEBUG） |
-| `wrong_item_confirm` | 錯誤品項確認次數（選填，預設 `0` = 關閉，第一次判錯就成立）。同一張貼紙連續這麼多次 OCR 都沒比對成功才成立：發 `WRONG_ITEM_DETECTED`、CSV 記一筆、畫面標紅 NG。品名不要求每次相同，取出現最多的；中途比對成功或成立前就被拿走都不記 —— 擋畫面模糊、遮擋時一時看錯字造成的 NGtoOK。確認中讀到過不在訂單內品名的貼紙會先擋住訂單完成。全部都讀不出菜名時改發 `Unknown:<讀到的字>`，只提醒，不擋完成、不寫 CSV。醬料包不受影響 | 目前 `2`。每多 1 次，警報晚一次重讀（貼紙要重新靜止 `sticker_settle_frame` 幀、再排到 OCR；同時有很多張待讀時，已成立的錯誤品項排最後）；太小：連續兩次模糊誤讀就會誤判。log 關鍵字 `[wrong_confirm]` |
+| `wrong_item_confirm` | 錯誤品項確認次數（選填，預設 `0` = 關閉，第一次判錯就成立）。同一張貼紙連續這麼多次 OCR 都沒比對成功才成立：發 `WRONG_ITEM_DETECTED`、CSV 記錄（數量是同時在畫面上的最高張數，遮擋或移動後重新成立不重複算，log `[wrong_count]`）、畫面標紅 NG。品名不要求每次相同，取出現最多的；中途比對成功或成立前就被拿走都不記 —— 擋畫面模糊、遮擋時一時看錯字造成的 NGtoOK。確認中讀到過不在訂單內品名的貼紙會先擋住訂單完成。全部都讀不出菜名時改發 `Unknown:<讀到的字>`，只提醒，不擋完成、不寫 CSV。醬料包不受影響 | 目前 `2`。每多 1 次，警報晚一次重讀（貼紙要重新靜止 `sticker_settle_frame` 幀、再排到 OCR；同時有很多張待讀時，已成立的錯誤品項排最後）；太小：連續兩次模糊誤讀就會誤判。log 關鍵字 `[wrong_confirm]` |
 | `wrong_item_strong_score` / `wrong_item_strong_conf` | 強證據一次成立（選填，`strong_score` 預設 `0` = 關閉；`strong_conf` 預設 `0.9`）。讀到不在訂單內的品名，且比對分數 ≥ `strong_score`、rec 信心 ≥ `strong_conf`，第一次就成立，不必等滿 `wrong_item_confirm` 次。依據：歷史 log 裡看錯字（模糊、遮擋）都是模糊比對（分數 < 100），一字不差讀成另一個菜名幾乎都是真的放錯。以下仍要等滿次數：不是真的一字不差（ねぎ 前綴邏輯的 100 分）、品名本來就在訂單裡（已核對的餐點被推開換了框、或真的多放一份同名）、品名跟還沒核對的品項互為子序列（`牛黒カレー` 被遮成 `黒カレー`） | 目前 `100` / `0.9`。rec 信心本身分不出看錯字（10/06 的誤讀信心 0.99），所以主要靠分數；log 會寫 `強證據（一字不差、信心夠高）` |
 
 > `preset_roi` 模式目前用的收尾判斷是 `ticket_mat`（傳票墊重新完整露出 + ROI 內沒有傳票 → 收尾），
 > 不是 `ticket_leave`。這個選擇與它的確認幀數目前寫在 `logic_engine.py` / `PresetRoiTracker`，
 > 還不能從 yaml 設定。
+
+### `frame_quality` — 送 OCR 前挑最清楚的一幀（選填）
+
+原本穩定滿幀數就拿「第 N 幀」送 OCR，剛好拍到模糊的就整次白讀（現場樣本是手還壓著傳票撫平時的動態模糊，框幾乎沒動，`still_shift_ratio` 擋不到）。打開後：
+
+1. 穩定累積期間每幀替還在等 OCR 的傳票 / 小傳票 / 貼紙打分：先看過曝比例，再看清晰度（灰階 Laplacian 變異數）。
+2. 穩定滿幀數時送這段穩定期間分數最高的那幀，`full_screen/` 也存那一幀。
+3. 最好的那幀沒過門檻就先不送（log `[挑幀] … 先不送`），之後第一張過門檻的就送；滿幀數後等 `timeout_sec` 還沒有，照樣送最好的那幀，log 寫 WARNING `[挑幀] … 保底送出`，訂單不會因為一直糊而卡住。
+
+整段不寫 = 關閉（照舊送第 N 幀）。啟動 log 會印 `[挑幀] 啟用：…` 或 `[挑幀] 關閉`。
+
+| key | 預設 | 意義 |
+| --- | --- | --- |
+| `enabled` | `false` | 開關。repo 的 config 寫 `true` |
+| `timeout_sec` | `2.0` | 滿幀數後，沒有一幀過門檻最多再等幾秒就保底送出 |
+| `score_scale` | `0.5` | 打分前先把框的區域縮小到這個比例（省時間）。只影響打分，送 OCR 的照舊全尺寸 |
+| `overexposed_level` | `250` | 灰階 ≥ 這個值算過曝像素 |
+| `classes.<類別名稱>.min_sharpness` | `0` | 清晰度低於這個值算模糊；`0` = 不擋 |
+| `classes.<類別名稱>.max_overexposed` | `0` | 過曝像素佔框內的比例超過這個值就淘汰（`0.05` = 5%）；`0` = 不擋 |
+
+類別用偵測類別的名稱（`order_ticket` / `small_order_ticket` / `order_sticker`）；沒列的類別只挑最好的那幀、不擋。
+
+**定門檻**：目前門檻全是 0。每次 OCR 結束那行（`[OCR#n ■ …]`）的結尾有 `挑幀 清晰度 312（7 幀 140~312，用第 5 幀）`：挑中那幀的分數、這段穩定期間打了幾幀和分數範圍、用的是其中第幾幀（第 1 幀 = 開始穩定的第一幀）。對照那次 OCR 有沒有讀對來定每個類別的門檻。清晰度跟內容有關（字多的天生高、縮放比例也會改變數值），所以門檻要按類別定，改了 `score_scale` 就要重定。
+
+**耗時**：每個在等的物件每幀打一次分，實驗機上傳票約 2.5 ms（斜放 45° 約 4.3 ms）、貼紙約 0.3 ms。`[效能]` 那行的「挑幀」就是這一段。
 
 ### `order_guard` — 訂單防護（選填）
 
@@ -205,9 +230,9 @@ app.py 的錄影 watchdog 仍在，但改成 `timeout_sec + 30` 秒，只當保�
 
 | 照片 | 什麼時候 | 存在哪裡 |
 | --- | --- | --- |
-| 開始（原始高清全幀） | 傳票確認（`TICKET_READY`）當下 | `full_screen/<時間>_No<單號>-start.jpg` |
-| 最終（原始高清全幀） | 最終狀態那一刻（見下） | `full_screen/<時間>_No<單號>-final-<OK\|NG\|NGtoOK>.jpg` |
-| 最終 UI（App 截圖） | 跟上一張同一刻，送 `ocr/v1/app/cmd/screenshot` 請 App 截 | App 存在 `<日期>/screen_capture/`，App 自己上傳 Dashboard |
+| 開始（原始高清全幀） | 傳票確認（`TICKET_READY`）時存：挑幀（`frame_quality`）開著時是開單那次 OCR 讀的那一幀，關閉時是確認當下 | `full_screen/<時間>_No<單號>-start.jpg`；`hd_to_album` 開著時同時請 App 傳進 Dashboard 該筆訂單的相簿（見下） |
+| 最終（原始高清全幀） | 最終狀態那一刻（見下） | `full_screen/<時間>_No<單號>-final-<OK\|NG\|NGtoOK>.jpg`；同上進訂單相簿 |
+| 最終 UI（App 截圖） | 跟上一張同一刻，送 `ocr/v1/app/cmd/screenshot` `{"order_number":"<單號>","start_time":"<CSV 的 start_time>"}` 請 App 截（單號空的送 `{}`） | App 存在 `<日期>/screen_capture/`，並上傳到 Dashboard 該筆訂單的相簿（以店代號 + 單號 + `start_time` 對到當日 CSV，所以 `start_time` 跟 CSV 逐字相同）。`{}` 只存本機；舊版 App 不看這兩個欄位，行為不變 |
 
 最終狀態那一刻：
 
@@ -215,16 +240,26 @@ app.py 的錄影 watchdog 仍在，但改成 `timeout_sec + 30` 秒，只當保�
 - **NG**：要到收尾（護貝板露出 / 傳票離開 / 超時）才知道，收尾當下拍，護貝板模式下餐點多半已經收走。
 - 完成後還沒到 `completed_delay_ms` 就收尾的，收尾時補拍。
 
+開始照存的是 OCR 讀的那一幀，跟同一筆的 `_ticket.jpg`、debug_sheet 裡的傳票相同，檔名的時間是那一幀拍下的時間（所以跟 `_ticket.jpg` 檔名時間一樣）。原本存的是解析完那一刻的畫面，比送 OCR 晚約 0.5 秒，這期間手常又碰到傳票，拍到的傳票是糊的。挑幀關閉時照舊存確認當下那一幀。
+
 高清圖跟其他 `full_screen` 圖一樣，凌晨由 aibox_uploader 上傳。沒有任何訂單內容（單號、品項都空）的收尾不拍。
+
+**NG pop-up UI 截圖**：某個錯誤品名「同時在畫面上」的最高張數（CSV `wrong_item` 的那個數字）往上加時，App 會跳錯誤 pop-up，`wrong_item_delay_ms` 後請 App 截一次 UI，指令跟最終 UI 一樣帶單號與 `start_time`（上傳到同一筆訂單的相簿）。只截 UI、不另存高清（錯誤貼紙送 OCR 那一幀已經存成 `_sticker.jpg`）。同一張錯誤貼紙被手遮住再出現、被移動，張數不會加，所以不會跟著 pop-up 一直截；兩張同時出現才算 2、再截一次。讀不出菜名的 Unknown 不算。還沒截就收尾的不截（最終照拍到同一個狀態）。log：`[訂單照片] … NG pop-up（錯誤品項 牛丼並×2） UI 第 3 張`，超過上限記「已達上限，不截」。
 
 | key | 預設 | 意義 |
 | --- | --- | --- |
 | `enabled` | `false` | 開關。repo 的 config 寫 `true` |
-| `ui_screenshot` | `true` | 拍最終照時要不要請 App 截 UI。App 版本不支援時指令沒人收，不影響辨識 |
+| `ui_screenshot` | `true` | 拍最終照時要不要請 App 截 UI（指令帶單號與 `start_time`，新版 App 上傳到該筆訂單的相簿）。App 版本不支援時指令沒人收，不影響辨識 |
 | `completed_delay_ms` | `500` | 訂單完成後等幾毫秒才拍（OK / NGtoOK） |
+| `wrong_item_screenshot` | `true` | 錯誤品項的 NG pop-up 也請 App 截 UI（見下）。要 `ui_screenshot` 也開 |
+| `wrong_item_delay_ms` | `500` | 錯誤品項張數增加後等幾毫秒才截（App 要時間跳出 pop-up）；期間又增加的併成同一張 |
+| `max_ui_screenshots` | `11` | 每筆訂單最多請 App 截幾張 UI（NG pop-up + 最終加起來），最後 1 張保留給最終判斷，所以 NG pop-up 最多 10 張。`0` = 不限。高清圖不受限 |
+| `hd_to_album` | `true` | 開始 / 最終高清圖存好後送 `app/cmd/order_image`，請 App 傳進訂單相簿。不受 `ui_screenshot` 影響 |
 | `hold_events_ms` | `300` | NG 收尾時，送出截圖指令後重置事件（`TRAY_RESET` / `WAITING_TICKET` / `TRAY_REMOVED`）延後幾毫秒才發，App 才不會截到已清空的畫面（實測 0 ms 也還截得到最終畫面，這是保險）。`0` = 不延後 |
 
-log 關鍵字 `[訂單照片]`：App 回報存檔後會印一行照片組，例如 `單號=494 OK 照片組：高清 …_No494-final-OK.jpg、UI …/screenshot_….png，UI 比高清晚 86 ms`。時間差 = App 截圖檔名的時間 − 高清圖的取像時間。App 收到指令約 40 ms 就截圖，但 UI 裡的串流畫面本身還比相機晚一點，這行看不出來。App 3 秒內只接受一次截圖，太密會回 `throttled`，log 會記下來，高清圖照存。
+log 關鍵字 `[訂單照片]`：App 回報存檔後會印一行照片組，例如 `單號=494 OK 照片組：高清 …_No494-final-OK.jpg、UI …/screenshot_….png，UI 比高清晚 86 ms`。時間差 = App 截圖檔名的時間 − 高清圖的取像時間。App 收到指令約 40 ms 就截圖，但 UI 裡的串流畫面本身還比相機晚一點，這行看不出來。指令送出那行會印出 `payload=…`。App 的回報新版會帶回 `order_number` / `start_time`，照它們配對照片組（舊版 App 沒帶，照送出順序配對）；之後的 `uploaded`（附相簿張數）/ `upload_deferred` / `upload_rejected` 只記 log。App 一律排隊依序截，同一筆訂單連續送也各截一張（不去重；同一筆有好幾個在等時配最舊的那筆），只有等待佇列滿 8 個才回 `throttled`，log 會記下來，高清圖照存。
+
+**高清圖進訂單相簿**（`hd_to_album`）：開始 / 最終高清圖存好當下送 `ocr/v1/app/cmd/order_image` `{"order_number","start_time","path"（絕對路徑）,"captured_at"（從檔名換算，例如 2026-12-03T15:35:02.120）,"phase":"start"|"final"}`，App 讀檔、傳進 Dashboard 該筆訂單的相簿（跟 UI 截圖同一個佇列，App 會自己等檔案寫完）。不受 `ui_screenshot` 影響。單號是空的、或寫檔佇列滿沒存到就不送；`000`（讀到傳票但沒有單號）照送，跟 CSV 一致。凌晨 aibox_uploader 照樣上傳這兩張（App 只讀不刪）。App 的回報 `app/events/order_image`：`uploaded` 記 info（相簿張數）、`upload_rejected` / `rejected` 記 warning，其他只記 debug。舊版 App 會忽略這個指令。
 
 ### `camera_params` — 相機參數
 
@@ -563,14 +598,23 @@ ticket_cv_assist: true     # 不寫 = false
 
 只對 `ticket_parser: legacy` 有效。打開後，大傳票（`order_ticket`）改成「版面交給 CV、字交給 det」：
 
-1. **det 之前先用表格框線決定方向**：数欄（最窄那欄）在左 = 正向。方向可信（表格高度剛好是
-   整數個列距、表格左邊有方框）就只跑一次 det、一輪 rec，省掉「翻轉比對 / 轉180重讀」。
-   log：`[OCR#n ■ ticket] 路徑=CV版面98ms(轉180)+CV定向`
+1. **det 之前先用表格框線決定方向**：数欄（最窄那欄）在左 = 正向。直的 / 橫的兩個方向都可能湊出
+   表格（橫線間距剛好像欄寬比例時），所以每個湊得出表格的方向都切列、找方框，方向可信的優先，
+   再比方框數、品項列數。方向可信（表格高度剛好是整數個列距、表格左邊有方框）就只跑一次 det、
+   一輪 rec，省掉「翻轉比對 / 轉180重讀」。
+   log：`[OCR#n ■ ticket] 路徑=CV版面98ms(轉180)+CV定向`；算過不只一個方向時另有一行
+   `[CV定向] 方向 轉180（…｜候選：轉90 ✗表格裡沒有品項列；轉180(推算外框) ✓品項 10 列、方框 10）`
 2. **左邊有方框或数欄有字的列才是品項**；`■■追加■■`、`●テイクアウト●`、`▲▲取消▲▲` 是段落標題。
-   取消段落裡的品項目前**只記 log、照常核對**。
+   取消段落（到下一個 `■■追加■■` 為止）裡的品項數量記成負數，從整筆訂單（含合併的其他張傳票）扣掉
+   （`logic/readers/cancellations.py`；legacy 解析同樣認得這兩種標題）。標題看兩側符號的形狀
+   （▲ 取消 / ■ 追加，`ticket_cv_layout.section_marker`），rec 沒學過標題的字，認不出符號才看字。
 3. **det 框依位置分到 CV 的列與欄**；det 漏框、只框到一部分、或字對菜單不完整的格子才用 CV 框
    補讀，log 標 `[CV補救]`。單號優先用 det 框，沒有才讀 CV 框。
-4. **找不到表格**（紙被切到、疊在別張上）或方向不可信時，走原本的流程，結果跟關閉時一樣。
+4. **找不到表格**（紙被切到、疊在別張上，或找到的表格一列品項都沒有）時，走原本的流程，結果跟關閉時
+   一樣。方向不可信時由 det 的翻轉投票決定方向；CV 版面跟那個方向一致才拿來分格，不一致就走原本的解析
+   （log `[CV輔助] CV 版面方向與 OCR 轉正的方向不一致…`）。
+5. **畫面**：解析器用了 CV 版面時，MJPEG 疊圖把 CV 看到的框線、方框、單號框畫成橘色，CV 補救讀的
+   格子畫成洋紅；方向是 CV 還是 det 決定的寫在 log 的 `[CV輔助] 表格 N 列…` 那一行。
 
 實作在 `logic/yoshinoya/ticket_cv_layout.py`（版面）與 `ticket_cv_assist.py`（分工與補救）；
 在機器上離線比較兩條路的準確率與耗時：`python3 tools/ticket_cv_probe.py --out <資料夾> "<傳票 crop 或 --frames 整張畫面>"`。

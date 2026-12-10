@@ -1,4 +1,4 @@
-mapping:
+order_ticket:
   - name: 牛丼･並 つゆだく
     sub_items:
       - 牛丼並ﾂﾕﾀﾞｸ
@@ -88,57 +88,6 @@ mapping:
   - name: 変更半熟
     sub_items:
       - 半熟玉子
-  - name: 豚ねぎ塩丼･小
-    sub_items:
-      - ねぎ塩豚丼小
-  - name: 豚ねぎ塩丼･並
-    sub_items:
-      - ねぎ塩豚丼並
-  - name: 豚ねぎ塩丼･アタマ
-    sub_items:
-      - ねぎ塩豚丼頭
-  - name: 豚ねぎ塩丼･大
-    sub_items:
-      - ねぎ塩豚丼大
-  - name: 豚ねぎ塩丼･特
-    sub_items:
-      - ねぎ塩豚丼特
-  - name: 豚ねぎ塩丼･超特
-    sub_items:
-      - ねぎ塩豚丼超
-  - name: 豚ねぎ塩さら
-    sub_items:
-      - ねぎ塩豚皿
-  - name: ｶﾙﾋﾞﾈｷﾞ塩丼･小
-    sub_items:
-      - 塩ｶﾙﾋﾞ丼 小
-  - name: ｶﾙﾋﾞﾈｷﾞ塩丼･並
-    sub_items:
-      - 塩ｶﾙﾋﾞ丼 並
-  - name: ｶﾙﾋﾞﾈｷﾞ塩丼･大
-    sub_items:
-      - 塩ｶﾙﾋﾞ丼 大
-  - name: ｶﾙﾋﾞﾈｷﾞ塩丼･特
-    sub_items:
-      - 塩ｶﾙﾋﾞ丼 特
-  - name: ｶﾙﾋﾞねぎ塩丼･超特
-    sub_items:
-      - 塩ｶﾙﾋﾞ丼 超
-  - name: ｶﾙﾋﾞﾈｷﾞ塩さら
-    sub_items:
-      - ネギ塩ｶﾙﾋﾞ皿
-  - name: とじ御膳(玉子)
-    sub_items:
-      - 月見牛とじ御膳
-      - 玉子
-  - name: とじ丼 並(玉子)
-    sub_items:
-      - 月見牛とじ丼 並
-      - 玉子
-  - name: とじ丼 大(玉子)
-    sub_items:
-      - 月見牛とじ丼 大
-      - 玉子
   - name: 麦ご飯大盛(無料)
     sub_items:
       - 麦ご飯増量
@@ -213,18 +162,6 @@ mapping:
   - name: D)牛さら・特
     sub_items:
       - 牛皿　特盛
-  - name: D)とじ御膳(玉子）
-    sub_items:
-      - 月見牛とじ御膳
-      - 玉子
-  - name: D)とじ丼 並(玉子)
-    sub_items:
-      - 月見牛とじ丼 並
-      - 玉子
-  - name: D)とじ丼 大(玉子)
-    sub_items:
-      - 月見牛とじ丼 大
-      - 玉子
   - name: D)牛丼･小(とろろ)
     sub_items:
       - とろろ牛丼 小盛
@@ -243,9 +180,6 @@ mapping:
   - name: D)牛丼･超特(とろろ)
     sub_items:
       - とろろ牛丼 超特盛
-  - name: D)豚ﾈｷﾞ塩さら
-    sub_items:
-      - ねぎ塩豚皿
   - name: D)鍋膳･牛すき
     sub_items:
       - 牛すき鍋膳
@@ -285,9 +219,6 @@ mapping:
   - name: D)とん汁(無料)
     sub_items:
       - 豚汁
-  - name: D)ねぎ塩
-    sub_items:
-      - ねぎ塩だれ
   - name: 唐揚げ６個
     sub_items:
       - から揚げ６個
@@ -426,10 +357,6 @@ mapping:
     sub_items:
       - 豚丼 超特盛
       - キムチ
-  - name: 鰻重・とろろ
-    sub_items:
-      - 鰻重
-      - とろろ
   - name: 単)ジンギスカン
     sub_items:
       - 単)ｼﾞﾝｷﾞｽｶﾝ
@@ -477,42 +404,6 @@ mapping:
   - name: ３枚鰻サラ
     sub_items:
       - 鰻皿･３枚盛
-  - name: そば･並+肉ﾐｿ(酢･ﾗｰ)
-    sub_items:
-      - 牛丼　並
-      - 肉味噌ねぎ
-      - 油そば
-      - 酢･ラー油
-  - name: そば･ｱﾀﾏ+肉ﾐｿ(酢･ﾗｰ)
-    sub_items:
-      - 牛丼　アタマ
-      - 肉味噌ねぎ
-      - 油そば
-      - 酢･ラー油
-  - name: そば･大+肉ﾐｿ(酢･ﾗｰ)
-    sub_items:
-      - 牛丼　大
-      - 肉味噌ねぎ
-      - 油そば
-      - 酢･ラー油
-  - name: そば･特+肉ﾐｿ(酢･ﾗｰ)
-    sub_items:
-      - 牛丼　特
-      - 肉味噌ねぎ
-      - 油そば
-      - 酢･ラー油
-  - name: そば･超特+肉ﾐｿ(酢･ﾗｰ)
-    sub_items:
-      - 牛丼　超特
-      - 肉味噌ねぎ
-      - 油そば
-      - 酢･ラー油
-  - name: そば･小+肉ﾐｿ(酢･ﾗｰ)
-    sub_items:
-      - 牛丼　小
-      - 肉味噌ねぎ
-      - 油そば
-      - 酢･ラー油
   - name: から揚丼･並(ﾎﾟﾝ酢)
     sub_items:
       - おろしポン酢唐揚 並
@@ -529,18 +420,6 @@ mapping:
     sub_items:
       - おろしポン酢唐揚 特
       - おろしポン酢
-  - name: ﾛｰｽ生姜丼･並
-    sub_items:
-      - ﾛｰｽ生姜丼 並
-  - name: ﾛｰｽ生姜丼･大
-    sub_items:
-      - ﾛｰｽ生姜丼 大
-  - name: ﾛｰｽ生姜さら･並
-    sub_items:
-      - ﾛｰｽ生姜皿 並
-  - name: ﾛｰｽ生姜さら･大
-    sub_items:
-      - ﾛｰｽ生姜皿 大
   - name: 豚丼･小(肉味噌ﾈｷﾞ)
     sub_items:
       - 肉味噌ねぎ豚丼　小
@@ -812,66 +691,6 @@ mapping:
   - name: 変更あさり汁
     sub_items:
       - ※変更あさり
-  - name: そば･並(酢・ﾗｰ油)
-    sub_items:
-      - 牛丼　並
-      - 油そば
-      - 酢･ラー油
-  - name: そば･ｱﾀﾏ(酢・ﾗｰ油)
-    sub_items:
-      - 牛丼 アタマ
-      - 油そば
-      - 酢･ラー油
-  - name: そば･大(酢・ﾗｰ油)
-    sub_items:
-      - 牛丼 大
-      - 油そば
-      - 酢･ラー油
-  - name: そば･特(酢・ﾗｰ油)
-    sub_items:
-      - 牛丼 特
-      - 油そば
-      - 酢･ラー油
-  - name: そば･超特(酢・ﾗｰ油)
-    sub_items:
-      - 牛丼 超特
-      - 油そば
-      - 酢･ラー油
-  - name: そば･小(酢・ﾗｰ油)
-    sub_items:
-      - 牛丼 小
-      - 油そば
-      - 酢･ラー油
-  - name: ﾐﾆそば･並(酢・ﾗｰ油)
-    sub_items:
-      - 牛丼　並
-      - ミニ油そば
-      - 酢･ラー油
-  - name: ﾐﾆそば･ｱﾀﾏ(酢・ﾗｰ油)
-    sub_items:
-      - 牛丼 アタマ
-      - ミニ油そば
-      - 酢･ラー油
-  - name: ﾐﾆそば･大(酢・ﾗｰ油)
-    sub_items:
-      - 牛丼 大
-      - ミニ油そば
-      - 酢･ラー油
-  - name: ﾐﾆそば･特(酢・ﾗｰ油)
-    sub_items:
-      - 牛丼 特
-      - ミニ油そば
-      - 酢･ラー油
-  - name: ﾐﾆそば･超特(酢・ﾗｰ油)
-    sub_items:
-      - 牛丼 超特
-      - ミニ油そば
-      - 酢･ラー油
-  - name: ﾐﾆそば･小(酢・ﾗｰ油)
-    sub_items:
-      - 牛丼 小
-      - ミニ油そば
-      - 酢･ラー油
   - name: とろろ
     sub_items:
       - とろろ
@@ -893,9 +712,6 @@ mapping:
   - name: 黒カレー
     sub_items:
       - 黒カレー
-  - name: 単)ねぎ塩
-    sub_items:
-      - 単)ねぎ塩
   - name: ねぎ玉子
     sub_items:
       - ねぎ
@@ -923,9 +739,6 @@ mapping:
     sub_items:
       - TPタルタル
       - タルタル
-  - name: ＴＰねぎ塩
-    sub_items:
-      - TPねぎ塩
   - name: ＴＰねぎタレ
     sub_items:
       - TPねぎタレ
@@ -1067,48 +880,12 @@ mapping:
     sub_items:
       - 牛丼　超特盛
       - ねぎラー油
-  - name: D)ｶﾙﾋﾞﾈｷﾞ塩丼･小
-    sub_items:
-      - 塩ｶﾙﾋﾞ丼 小
-  - name: D)ｶﾙﾋﾞﾈｷﾞ塩丼･並
-    sub_items:
-      - 塩ｶﾙﾋﾞ丼 並
-  - name: D)ｶﾙﾋﾞﾈｷﾞ塩丼･頭大
-    sub_items:
-      - 塩ｶﾙﾋﾞ丼 頭
-  - name: D)ｶﾙﾋﾞﾈｷﾞ塩丼･大
-    sub_items:
-      - 塩ｶﾙﾋﾞ丼 大
-  - name: D)ｶﾙﾋﾞﾈｷﾞ塩丼･特
-    sub_items:
-      - 塩ｶﾙﾋﾞ丼 特
-  - name: D)ｶﾙﾋﾞﾈｷﾞ塩丼･超特盛
-    sub_items:
-      - 塩ｶﾙﾋﾞ丼 超
-  - name: D)ｶﾙﾋﾞﾈｷﾞ塩さら
-    sub_items:
-      - ネギ塩ｶﾙﾋﾞ皿
   - name: D)TPねぎラー油
     sub_items:
       - ねぎラー油
   - name: D)鰻重
     sub_items:
       - 鰻重
-  - name: D）ＴＰねぎ塩
-    sub_items:
-      - ねぎ塩
-  - name: D)ﾛｰｽ生姜丼･並
-    sub_items:
-      - ﾛｰｽ生姜丼 並
-  - name: D)ﾛｰｽ生姜丼･大
-    sub_items:
-      - ﾛｰｽ生姜丼 大
-  - name: D)ﾛｰｽ生姜さら･並
-    sub_items:
-      - ﾛｰｽ生姜皿 並
-  - name: D)ﾛｰｽ生姜さら･大
-    sub_items:
-      - ﾛｰｽ生姜皿 大
   - name: D）から揚丼・並
     sub_items:
       - 唐揚げ丼 並
@@ -1118,18 +895,6 @@ mapping:
   - name: D）から揚丼・特
     sub_items:
       - 唐揚げ丼 特
-  - name: D）ﾈｷﾞ塩唐揚丼・並
-    sub_items:
-      - ねぎ塩唐揚並
-  - name: D）ﾈｷﾞ塩唐揚丼・ｱﾀﾏ大
-    sub_items:
-      - ねぎ塩唐揚頭
-  - name: D）ﾈｷﾞ塩唐揚丼・大
-    sub_items:
-      - ねぎ塩唐揚大
-  - name: D）ﾈｷﾞ塩唐揚丼・特盛
-    sub_items:
-      - ねぎ塩唐揚特
   - name: D)ご飯増量
     sub_items:
       - ご飯増量
@@ -1355,24 +1120,6 @@ mapping:
     sub_items:
       - 明太高菜
       - マヨソース
-  - name: D)牛丼・小(ﾈｷﾞ塩)
-    sub_items:
-      - ﾈｷﾞ塩牛丼 小
-  - name: D)牛丼･並(ﾈｷﾞ塩)
-    sub_items:
-      - ﾈｷﾞ塩牛丼 並
-  - name: D)牛丼・ｱﾀﾏ(ﾈｷﾞ塩)
-    sub_items:
-      - ﾈｷﾞ塩牛丼 頭
-  - name: D)牛丼・大(ﾈｷﾞ塩)
-    sub_items:
-      - ﾈｷﾞ塩牛丼 大
-  - name: D)牛丼・特(ﾈｷﾞ塩)
-    sub_items:
-      - ﾈｷﾞ塩牛丼 特
-  - name: D)牛丼・超特盛(ﾈｷﾞ塩)
-    sub_items:
-      - ﾈｷﾞ塩牛丼 超
   - name: D)そば･小(酢・ﾗｰ油)
     sub_items:
       - 牛丼 小
@@ -1544,36 +1291,6 @@ mapping:
   - name: D）から揚げ９個
     sub_items:
       - 唐揚げ９個
-  - name: D)豚ﾈｷﾞ塩丼小
-    sub_items:
-      - ねぎ塩豚丼小
-  - name: D)豚ﾈｷﾞ塩丼並
-    sub_items:
-      - ねぎ塩豚丼並
-  - name: D)豚ﾈｷﾞ塩丼頭の大盛
-    sub_items:
-      - ねぎ塩豚丼頭
-  - name: D)豚ﾈｷﾞ塩丼大
-    sub_items:
-      - ねぎ塩豚丼大
-  - name: D)豚ﾈｷﾞ塩丼特
-    sub_items:
-      - ねぎ塩豚丼特
-  - name: D)豚ﾈｷﾞ塩丼超特盛
-    sub_items:
-      - ねぎ塩豚丼超
-  - name: D)唐揚･並(ﾈｷﾞ塩)
-    sub_items:
-      - ねぎ塩唐揚並
-  - name: D)唐揚･ｱﾀﾏ(ﾈｷﾞ塩)
-    sub_items:
-      - ねぎ塩唐揚頭
-  - name: D)唐揚･大(ﾈｷﾞ塩)
-    sub_items:
-      - ねぎ塩唐揚大
-  - name: D)唐揚･特(ﾈｷﾞ塩)
-    sub_items:
-      - ねぎ塩唐揚特
   - name: D)変更半熟
     sub_items:
       - 変更半熟玉子
@@ -1620,78 +1337,6 @@ mapping:
   - name: から揚げ１個
     sub_items:
       - 唐揚げ
-  - name: そば･並+ｷﾑﾁ(酢・ﾗｰ)
-    sub_items:
-      - 牛丼　並
-      - キムチ
-      - 油そば
-      - 酢･ラー油
-  - name: そば･ｱﾀﾏ+ｷﾑﾁ(酢・ﾗｰ)
-    sub_items:
-      - 牛丼　アタマ
-      - キムチ
-      - 油そば
-      - 酢･ラー油
-  - name: そば･大+ｷﾑﾁ(酢・ﾗｰ)
-    sub_items:
-      - 牛丼　大
-      - キムチ
-      - 油そば
-      - 酢･ラー油
-  - name: そば･特+ｷﾑﾁ(酢・ﾗｰ)
-    sub_items:
-      - 牛丼　特
-      - キムチ
-      - 油そば
-      - 酢･ラー油
-  - name: そば･超特+ｷﾑﾁ(酢・ﾗｰ)
-    sub_items:
-      - 牛丼　超特
-      - キムチ
-      - 油そば
-      - 酢･ラー油
-  - name: そば･小+ｷﾑﾁ(酢・ﾗｰ)
-    sub_items:
-      - 牛丼　小
-      - キムチ
-      - 油そば
-      - 酢･ラー油
-  - name: そば･並+ﾈｷﾞﾗｰ(酢・ﾗｰ)
-    sub_items:
-      - 牛丼　並
-      - ねぎラー油
-      - 油そば
-      - 酢･ラー油
-  - name: そば･ｱﾀﾏ+ﾈｷﾞﾗｰ(酢・ﾗｰ)
-    sub_items:
-      - 牛丼　アタマ
-      - ねぎラー油
-      - 油そば
-      - 酢･ラー油
-  - name: そば･大+ﾈｷﾞﾗｰ(酢・ﾗｰ)
-    sub_items:
-      - 牛丼　大
-      - ねぎラー油
-      - 油そば
-      - 酢･ラー油
-  - name: そば･特+ﾈｷﾞﾗｰ(酢・ﾗｰ)
-    sub_items:
-      - 牛丼　特
-      - ねぎラー油
-      - 油そば
-      - 酢･ラー油
-  - name: そば･超特+ﾈｷﾞﾗｰ(酢・ﾗｰ)
-    sub_items:
-      - 牛丼　超特
-      - ねぎラー油
-      - 油そば
-      - 酢･ラー油
-  - name: そば･小+ﾈｷﾞﾗｰ(酢・ﾗｰ)
-    sub_items:
-      - 牛丼　小
-      - ねぎラー油
-      - 油そば
-      - 酢･ラー油
   - name: 牛丼サラダみそ汁ｾｯﾄ
     sub_items:
       - サラダ
@@ -1856,18 +1501,6 @@ mapping:
   - name: 牛ハヤシ(肉ﾀﾞｸ)
     sub_items:
       - 肉だく牛ハヤシライス
-  - name: 豚ﾛｰｽ生姜丼･並
-    sub_items:
-      - ﾛｰｽ生姜丼 並
-  - name: 豚ﾛｰｽ生姜丼･大
-    sub_items:
-      - ﾛｰｽ生姜丼 大
-  - name: 豚ﾛｰｽ生姜ｻﾗ･並
-    sub_items:
-      - ﾛｰｽ生姜皿 並
-  - name: 豚ﾛｰｽ生姜ｻﾗ･大
-    sub_items:
-      - ﾛｰｽ生姜皿 大
   - name: タコ(旨から)
     sub_items:
       - ﾀｺﾗｲｽ･旨辛
@@ -2004,6 +1637,181 @@ mapping:
   - name: CP鍋FP4食
     sub_items:
       - 牛鍋ＦＰ４食
+  - name: 牛丼･並
+    sub_items:
+      - 牛丼　並
+  - name: 牛丼･大
+    sub_items:
+      - 牛丼　大
+  - name: 牛丼･特
+    sub_items:
+      - 牛丼　特
+  - name: 肉２倍盛
+    sub_items:
+      - 肉2倍盛
+  - name: そば･並+肉ﾐｿ(酢･ﾗｰ)
+    sub_items:
+      - 牛丼　並
+      - 肉味噌ねぎ
+  - name: そば･ｱﾀﾏ+肉ﾐｿ(酢･ﾗｰ)
+    sub_items:
+      - 牛丼　アタマ
+      - 肉味噌ねぎ
+  - name: そば･大+肉ﾐｿ(酢･ﾗｰ)
+    sub_items:
+      - 牛丼　大
+      - 肉味噌ねぎ
+  - name: そば･特+肉ﾐｿ(酢･ﾗｰ)
+    sub_items:
+      - 牛丼　特
+      - 肉味噌ねぎ
+  - name: そば･超特+肉ﾐｿ(酢･ﾗｰ)
+    sub_items:
+      - 牛丼　超特
+      - 肉味噌ねぎ
+  - name: そば･小+肉ﾐｿ(酢･ﾗｰ)
+    sub_items:
+      - 牛丼　小
+      - 肉味噌ねぎ
+  - name: そば･並+ｷﾑﾁ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　並
+      - キムチ
+  - name: そば･ｱﾀﾏ+ｷﾑﾁ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　アタマ
+      - キムチ
+  - name: そば･大+ｷﾑﾁ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　大
+      - キムチ
+  - name: そば･特+ｷﾑﾁ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　特
+      - キムチ
+  - name: そば･超特+ｷﾑﾁ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　超特
+      - キムチ
+  - name: そば･小+ｷﾑﾁ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　小
+      - キムチ
+  - name: そば･並+ﾈｷﾞﾗｰ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　並
+      - ねぎラー油
+  - name: そば･ｱﾀﾏ+ﾈｷﾞﾗｰ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　アタマ
+      - ねぎラー油
+  - name: そば･大+ﾈｷﾞﾗｰ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　大
+      - ねぎラー油
+  - name: そば･特+ﾈｷﾞﾗｰ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　特
+      - ねぎラー油
+  - name: そば･超特+ﾈｷﾞﾗｰ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　超特
+      - ねぎラー油
+  - name: そば･小+ﾈｷﾞﾗｰ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　小
+      - ねぎラー油
+  - name: 肉大
+    sub_items:
+      - 肉大盛
+  - name: チゲ鍋(ｷﾑﾁ)
+    sub_items:
+      - 牛スンドゥブチゲ鍋膳
+      - キムチ
+      - 唐辛子
+      - 玉子
+  - name: 単)チゲ鍋
+    sub_items:
+      - 単)牛スンドゥブチゲ鍋
+      - 唐辛子
+      - 玉子
+  - name: D)鍋膳･牛すき２倍
+    sub_items:
+      - 牛すき鍋膳 肉２倍
+      - 玉子
+  - name: D)ﾁｹﾞ鍋肉大(ｷﾑﾁ)
+    sub_items:
+      - 牛ｽﾝﾄﾞｩﾌﾞﾁｹﾞ鍋肉大
+      - キムチ
+      - 唐辛子
+      - 玉子
+  - name: D)チゲ鍋(ｷﾑﾁ)
+    sub_items:
+      - 牛スンドゥブチゲ鍋膳
+      - キムチ
+      - 唐辛子
+      - 玉子
+  - name: D)単)チゲ鍋
+    sub_items:
+      - 単)牛スンドゥブチゲ鍋
+      - 唐辛子
+      - 玉子
+  - name: D)肉大
+    sub_items:
+      - 肉大盛
+  - name: 牛丼ｻﾗﾀﾞ牛汁セット
+    sub_items:
+      - サラダ
+      - 牛汁
+  - name: 牛丼お新香牛汁セット
+    sub_items:
+      - お新香
+      - 牛汁
+  - name: キムチ牛丼牛汁セット
+    sub_items:
+      - キムチ
+      - 牛汁
+  - name: 牛丼唐揚牛汁セット
+    sub_items:
+      - から揚げ
+      - 牛汁
+  - name: 牛丼・牛汁セット
+    sub_items:
+      - 牛汁
+  - name: コールスロー
+    sub_items:
+      - コールスロー
+  - name: Ｓコールスローみそ汁
+    sub_items:
+      - コールスロー
+      - みそ汁
+  - name: ﾎﾟﾃﾄコールスロー
+    sub_items:
+      - ﾎﾟﾃﾄｺｰﾙｽﾛｰ
+  - name: Sﾎﾟﾃﾄｺｰﾙｽﾛｰみそ汁
+    sub_items:
+      - ﾎﾟﾃﾄｺｰﾙｽﾛｰ
+      - みそ汁
+  - name: 牛汁
+    sub_items:
+      - 牛汁
+  - name: ※変更牛汁
+    sub_items:
+      - ※変更牛汁
+  - name: 牛丼ｺｰﾙｽﾛｰみそ汁S
+    sub_items:
+      - コールスロー
+      - みそ汁
+  - name: 牛丼ｺｰﾙｽﾛｰとん汁S
+    sub_items:
+      - コールスロー
+      - 豚汁
+  - name: ﾁｹﾞ鍋肉大(ｷﾑﾁ)
+    sub_items:
+      - 牛ｽﾝﾄﾞｩﾌﾞﾁｹﾞ鍋肉大
+      - キムチ
+      - 唐辛子
+      - 玉子
   - name: 和風ドレッング
     sub_items:
       - 和風ドレッング
@@ -2023,30 +1831,78 @@ mapping:
     sub_items:
       - ポテトサラダ
       - みそ汁
-  - name: 牛丼･ｱﾀﾏ(キムチ)
+  - name: そば･並(酢・ﾗｰ油)
     sub_items:
-      - ｷﾑﾁ牛丼ｱﾀﾏ
+      - 牛丼　並
+      - 油そば
+      - 酢･ラー油
+  - name: そば･ｱﾀﾏ(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 アタマ
+      - 油そば
+      - 酢･ラー油
+  - name: そば･大(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 大
+      - 油そば
+      - 酢･ラー油
+  - name: そば･特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 特
+      - 油そば
+      - 酢･ラー油
+  - name: そば･超特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 超特
+      - 油そば
+      - 酢･ラー油
+  - name: そば･小(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 小
+      - 油そば
+      - 酢･ラー油
+  - name: ﾐﾆそば･並(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼　並
+      - ミニ油そば
+      - 酢･ラー油
+  - name: ﾐﾆそば･ｱﾀﾏ(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 アタマ
+      - ミニ油そば
+      - 酢･ラー油
+  - name: ﾐﾆそば･大(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 大
+      - ミニ油そば
+      - 酢･ラー油
+  - name: ﾐﾆそば･特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 特
+      - ミニ油そば
+      - 酢･ラー油
+  - name: ﾐﾆそば･超特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 超特
+      - ミニ油そば
+      - 酢･ラー油
+  - name: ﾐﾆそば･小(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 小
+      - ミニ油そば
+      - 酢･ラー油
   - name: 牛丼･ｱﾀﾏ(キムチ)
     sub_items:
       - 牛丼　アタマ
       - キムチ
   - name: 牛丼･超特(キムチ)
     sub_items:
-      - ｷﾑﾁ牛丼超特
-  - name: 牛丼･超特(キムチ)
-    sub_items:
       - 牛丼　超特
       - キムチ
   - name: 牛丼･小(キムチ)
     sub_items:
-      - キムチ牛丼小
-  - name: 牛丼･小(キムチ)
-    sub_items:
       - 牛丼　小
       - キムチ
-  - name: 牛丼･並(キムチ)
-    sub_items:
-      - キムチ牛丼並
   - name: 牛丼･並(キムチ)
     sub_items:
       - 牛丼　並
@@ -2188,55 +2044,31 @@ mapping:
       - おろしポン酢牛丼 小
       - おろしポン酢
       - ご飯
-  - name: 牛丼･小(ﾎﾟﾝ酢)
-    sub_items:
-      - おろしポン酢牛丼･小盛
-      - おろしポン酢
   - name: 牛丼･並(ﾎﾟﾝ酢)
     sub_items:
       - おろしポン酢牛丼 並
       - おろしポン酢
       - ご飯
-  - name: 牛丼･並(ﾎﾟﾝ酢)
-    sub_items:
-      - おろしポン酢牛丼･並盛
-      - おろしポン酢
   - name: 牛丼･ｱﾀﾏ(ﾎﾟﾝ酢)
     sub_items:
       - おろしポン酢牛丼 頭
       - おろしポン酢
       - ご飯
-  - name: 牛丼･ｱﾀﾏ(ﾎﾟﾝ酢)
-    sub_items:
-      - おろしポン酢牛丼･ｱﾀﾏ
-      - おろしポン酢
   - name: 牛丼･大(ﾎﾟﾝ酢)
     sub_items:
       - おろしポン酢牛丼 大
       - おろしポン酢
       - ご飯
-  - name: 牛丼･大(ﾎﾟﾝ酢)
-    sub_items:
-      - おろしポン酢牛丼･大盛
-      - おろしポン酢
   - name: 牛丼･特(ﾎﾟﾝ酢)
     sub_items:
       - おろしポン酢牛丼 特
       - おろしポン酢
       - ご飯
-  - name: 牛丼･特(ﾎﾟﾝ酢)
-    sub_items:
-      - おろしポン酢牛丼･特盛
-      - おろしポン酢
   - name: 牛丼･超特(ﾎﾟﾝ酢)
     sub_items:
       - おろしポン酢牛丼 超特
       - おろしポン酢
       - ご飯
-  - name: 牛丼･超特(ﾎﾟﾝ酢)
-    sub_items:
-      - おろしポン酢牛丼･超特盛
-      - おろしポン酢
   - name: 牛丼･小(ねぎだく)
     sub_items:
       - 牛丼 小盛
@@ -2281,44 +2113,26 @@ mapping:
     sub_items:
       - 牛丼　小
       - TP肉味噌
-  - name: 牛丼･小(肉味噌ﾈｷﾞ)
-    sub_items:
-      - 肉味噌ねぎ牛丼　小
   - name: 牛丼･並(肉味噌ﾈｷﾞ)
     sub_items:
       - 牛丼　並
       - TP肉味噌
-  - name: 牛丼･並(肉味噌ﾈｷﾞ)
-    sub_items:
-      - 肉味噌ねぎ牛丼　並
   - name: 牛丼･ｱﾀﾏ(肉味噌ﾈｷﾞ)
     sub_items:
       - 牛丼　アタマ
       - TP肉味噌
-  - name: 牛丼･ｱﾀﾏ(肉味噌ﾈｷﾞ)
-    sub_items:
-      - 肉味噌ねぎ牛丼 アタマ
   - name: 牛丼･大(肉味噌ﾈｷﾞ)
     sub_items:
       - 牛丼　大
       - TP肉味噌
-  - name: 牛丼･大(肉味噌ﾈｷﾞ)
-    sub_items:
-      - 肉味噌ねぎ牛丼　大
   - name: 牛丼･特(肉味噌ﾈｷﾞ)
     sub_items:
       - 牛丼　特
       - TP肉味噌
-  - name: 牛丼･特(肉味噌ﾈｷﾞ)
-    sub_items:
-      - 肉味噌ねぎ牛丼　特
   - name: 牛丼･超特(肉味噌ﾈｷﾞ)
     sub_items:
       - 牛丼　超特
       - TP肉味噌
-  - name: 牛丼･超特(肉味噌ﾈｷﾞ)
-    sub_items:
-      - 肉味噌ねぎ牛丼　超特盛
   - name: 牛丼･小(明高ﾏﾖ)
     sub_items:
       - 明太高菜マヨ牛丼･小盛
@@ -2489,20 +2303,8 @@ mapping:
       - チーズ
   - name: 牛丼･大(キムチ)
     sub_items:
-      - キムチ牛丼大
-  - name: 牛丼･大(キムチ)
-    sub_items:
       - 牛丼　大
       - キムチ
-  - name: 牛丼･並
-    sub_items:
-      - 牛丼　並
-  - name: 牛丼･大
-    sub_items:
-      - 牛丼　大
-  - name: 牛丼･特
-    sub_items:
-      - 牛丼　特
   - name: 牛丼･アタマ(チーズ)
     sub_items:
       - 牛丼　アタマ
@@ -2529,78 +2331,39 @@ mapping:
       - チーズ
   - name: 牛丼･特(キムチ)
     sub_items:
-      - キムチ牛丼特
-  - name: 牛丼･特(キムチ)
-    sub_items:
       - 牛丼　特
       - キムチ
   - name: 担々・牛丼 並
     sub_items:
       - 牛丼 並盛
       - 汁なし担々麺
-  - name: 担々･牛丼 並
-    sub_items:
-      - 牛丼　並
-      - 汁なし担々麺
   - name: 担々･牛丼 ｱﾀﾏ
     sub_items:
       - 牛丼 ｱﾀﾏ大盛
-      - 汁なし担々麺
-  - name: 担々･牛丼 ｱﾀﾏ
-    sub_items:
-      - 牛丼　アタマ
       - 汁なし担々麺
   - name: 担々･牛丼 大
     sub_items:
       - 牛丼 大盛
       - 汁なし担々麺
-  - name: 担々･牛丼 大
-    sub_items:
-      - 牛丼　大
-      - 汁なし担々麺
   - name: 担々･牛丼 特
     sub_items:
       - 牛丼 特盛
-      - 汁なし担々麺
-  - name: 担々･牛丼 特
-    sub_items:
-      - 牛丼　特
       - 汁なし担々麺
   - name: 担々･牛丼 超特
     sub_items:
       - 牛丼 超特盛
       - 汁なし担々麺
-  - name: 担々･牛丼 超特
-    sub_items:
-      - 牛丼　超特
-      - 汁なし担々麺
   - name: 担々･牛丼 小
     sub_items:
       - 牛丼 小盛
       - 汁なし担々麺
-  - name: 担々･牛丼 小
-    sub_items:
-      - 牛丼　小
-      - 汁なし担々麺
-  - name: ミニ担々・牛丼 並
-    sub_items:
-      - 牛丼　並
-      - ミニ汁なし担々麺
   - name: ミニ担々・牛丼 並
     sub_items:
       - 牛丼 並盛
       - ミニ汁なし担々麺
   - name: ミニ担々･牛丼 ｱﾀﾏ
     sub_items:
-      - 牛丼　アタマ
-      - ミニ汁なし担々麺
-  - name: ミニ担々･牛丼 ｱﾀﾏ
-    sub_items:
       - 牛丼 ｱﾀﾏ大盛
-      - ミニ汁なし担々麺
-  - name: ミニ担々･牛丼 大
-    sub_items:
-      - 牛丼　大
       - ミニ汁なし担々麺
   - name: ミニ担々･牛丼 大
     sub_items:
@@ -2608,23 +2371,11 @@ mapping:
       - ミニ汁なし担々麺
   - name: ミニ担々･牛丼 特
     sub_items:
-      - 牛丼　特
-      - ミニ汁なし担々麺
-  - name: ミニ担々･牛丼 特
-    sub_items:
       - 牛丼 特盛
       - ミニ汁なし担々麺
   - name: ミニ担々･牛丼 超特
     sub_items:
-      - 牛丼　超特
-      - ミニ汁なし担々麺
-  - name: ミニ担々･牛丼 超特
-    sub_items:
       - 牛丼 超特盛
-      - ミニ汁なし担々麺
-  - name: ミニ担々･牛丼 小
-    sub_items:
-      - 牛丼　小
       - ミニ汁なし担々麺
   - name: ミニ担々･牛丼 小
     sub_items:
@@ -2646,10 +2397,6 @@ mapping:
     sub_items:
       - ﾐﾆ牛丼ｾｯﾄ
       - ﾐﾆ牛丼ｾｯﾄ
-  - name: ミニ牛丼ｾｯﾄ
-    sub_items:
-      - ﾐﾆ牛丼ｾｯﾄ
-      - ご飯
   - name: ごはん大盛
     sub_items:
       - ご飯　大
@@ -2710,9 +2457,6 @@ mapping:
   - name: D）★肉２倍盛
     sub_items:
       - 肉２倍盛
-  - name: D)ＴＰタルタル
-    sub_items:
-      - ＴＰタルタル
   - name: D)ＴＰタルタル
     sub_items:
       - TPタルタル
@@ -2807,12 +2551,6 @@ mapping:
   - name: 牛さら･特
     sub_items:
       - 牛皿　特
-  - name: ｶﾙﾋﾞねぎ塩丼･アタマ
-    sub_items:
-      - 塩ｶﾙﾋﾞ丼 頭
-  - name: ｶﾙﾋﾞねぎ塩丼･アタマ
-    sub_items:
-      - 塩ｶﾙﾋﾞ丼 ｱﾀﾏ
   - name: 変更ご飯増量(無料
     sub_items:
       - ご飯大盛
@@ -2920,14 +2658,5154 @@ mapping:
       - 牛丼 大盛
       - TPねぎだく
       - 玉子
-  - name: 牛丼･大(ねぎだく)
+  - name: ■■■■■■■■■■
+    sub_items:
+      - 油そば
+      - 酢･ラー油
+  - name: ■■■■■■■■■■
+    sub_items:
+      - ミニ油そば
+      - 酢･ラー油
+small_order_ticket:
+  - pos_code: '1002'
+    name: 牛丼･並 つゆだく
+    sub_items:
+      - 牛丼並ﾂﾕﾀﾞｸ
+  - pos_code: '9002'
+    name: 牛丼･並 つゆだく
+    sub_items:
+      - 牛丼並ﾂﾕﾀﾞｸ
+  - pos_code: '1006'
+    name: 牛丼･大 つゆだく
+    sub_items:
+      - 牛丼大ﾂﾕﾀﾞｸ
+  - pos_code: '9006'
+    name: 牛丼･大 つゆだく
+    sub_items:
+      - 牛丼大ﾂﾕﾀﾞｸ
+  - pos_code: '1010'
+    name: 牛丼･特 つゆだく
+    sub_items:
+      - 牛丼特ﾂﾕﾀﾞｸ
+  - pos_code: '9010'
+    name: 牛丼･特 つゆだく
+    sub_items:
+      - 牛丼特ﾂﾕﾀﾞｸ
+  - pos_code: '1030'
+    name: 牛さら･ＦＰ３食
+    sub_items:
+      - 牛皿ＦＰ３食
+  - pos_code: '4127'
+    name: 牛さら･ＦＰ３食
+    sub_items:
+      - 牛皿ＦＰ３食
+  - pos_code: '4768'
+    name: 牛さら･ＦＰ３食
+    sub_items:
+      - 牛皿ＦＰ３食
+  - pos_code: '9030'
+    name: 牛さら･ＦＰ３食
+    sub_items:
+      - 牛皿ＦＰ３食
+  - pos_code: '1031'
+    name: 牛さら･ＦＰ４食
+    sub_items:
+      - 牛皿ＦＰ４食
+  - pos_code: '4128'
+    name: 牛さら･ＦＰ４食
+    sub_items:
+      - 牛皿ＦＰ４食
+  - pos_code: '4769'
+    name: 牛さら･ＦＰ４食
+    sub_items:
+      - 牛皿ＦＰ４食
+  - pos_code: '9031'
+    name: 牛さら･ＦＰ４食
+    sub_items:
+      - 牛皿ＦＰ４食
+  - pos_code: '1046'
+    name: 牛丼･小 つゆだく
+    sub_items:
+      - 牛丼小ﾂﾕﾀﾞｸ
+  - pos_code: '9046'
+    name: 牛丼･小 つゆだく
+    sub_items:
+      - 牛丼小ﾂﾕﾀﾞｸ
+  - pos_code: '1049'
+    name: 牛丼･超特 つゆだく
+    sub_items:
+      - 超特盛 ﾂﾕﾀﾞｸ
+  - pos_code: '9049'
+    name: 牛丼･超特 つゆだく
+    sub_items:
+      - 超特盛 ﾂﾕﾀﾞｸ
+  - pos_code: '4755'
+    name: ﾆﾝﾆｸ唐揚超特
+    sub_items:
+      - ﾆﾝﾆｸから揚げ超特盛丼
+      - 追い飯
+      - ﾆﾝﾆｸﾏｼﾏｼだれ
+      - 玉子
+  - pos_code: '4756'
+    name: ﾆﾝﾆｸ唐揚超特(半熟
+    sub_items:
+      - ﾆﾝﾆｸから揚げ超特盛丼
+      - 追い飯
+      - ﾆﾝﾆｸﾏｼﾏｼだれ
+      - 半熟玉子
+  - pos_code: '1100'
+    name: 豚丼･並
+    sub_items:
+      - 豚丼 並盛
+  - pos_code: '4188'
+    name: 豚丼･並
+    sub_items:
+      - 豚丼 並盛
+  - pos_code: '9100'
+    name: 豚丼･並
+    sub_items:
+      - 豚丼 並盛
+  - pos_code: '1101'
+    name: 豚丼･アタマ
+    sub_items:
+      - 豚丼 ｱﾀﾏ大盛
+  - pos_code: '4189'
+    name: 豚丼･アタマ
+    sub_items:
+      - 豚丼 ｱﾀﾏ大盛
+  - pos_code: '9101'
+    name: 豚丼･アタマ
+    sub_items:
+      - 豚丼 ｱﾀﾏ大盛
+  - pos_code: '1102'
+    name: 豚丼･大
+    sub_items:
+      - 豚丼 大盛
+  - pos_code: '4190'
+    name: 豚丼･大
+    sub_items:
+      - 豚丼 大盛
+  - pos_code: '9102'
+    name: 豚丼･大
+    sub_items:
+      - 豚丼 大盛
+  - pos_code: '1103'
+    name: 豚丼･特
+    sub_items:
+      - 豚丼 特盛
+  - pos_code: '4191'
+    name: 豚丼･特
+    sub_items:
+      - 豚丼 特盛
+  - pos_code: '9103'
+    name: 豚丼･特
+    sub_items:
+      - 豚丼 特盛
+  - pos_code: '1104'
+    name: 豚丼･超特
+    sub_items:
+      - 豚丼 超特盛
+  - pos_code: '4192'
+    name: 豚丼･超特
+    sub_items:
+      - 豚丼 超特盛
+  - pos_code: '9104'
+    name: 豚丼･超特
+    sub_items:
+      - 豚丼 超特盛
+  - pos_code: '1105'
+    name: 豚丼･小
+    sub_items:
+      - 豚丼 小盛
+  - pos_code: '4187'
+    name: 豚丼･小
+    sub_items:
+      - 豚丼 小盛
+  - pos_code: '9105'
+    name: 豚丼･小
+    sub_items:
+      - 豚丼 小盛
+  - pos_code: '1110'
+    name: 豚さら･並
+    sub_items:
+      - 豚皿 並盛
+  - pos_code: '4193'
+    name: 豚さら･並
+    sub_items:
+      - 豚皿 並盛
+  - pos_code: '9110'
+    name: 豚さら･並
+    sub_items:
+      - 豚皿 並盛
+  - pos_code: '1111'
+    name: 豚さら･大
+    sub_items:
+      - 豚皿 大盛
+  - pos_code: '4194'
+    name: 豚さら･大
+    sub_items:
+      - 豚皿 大盛
+  - pos_code: '9111'
+    name: 豚さら･大
+    sub_items:
+      - 豚皿 大盛
+  - pos_code: '1112'
+    name: 豚さら･特
+    sub_items:
+      - 豚皿 特盛
+  - pos_code: '4195'
+    name: 豚さら･特
+    sub_items:
+      - 豚皿 特盛
+  - pos_code: '9112'
+    name: 豚さら･特
+    sub_items:
+      - 豚皿 特盛
+  - pos_code: '1132'
+    name: 焼肉さら
+    sub_items:
+      - 牛焼肉皿
+  - pos_code: '4321'
+    name: 焼肉さら
+    sub_items:
+      - 牛焼肉皿
+  - pos_code: '9132'
+    name: 焼肉さら
+    sub_items:
+      - 牛焼肉皿
+  - pos_code: '1160'
+    name: ｾｯﾄ生野菜みそ汁
+    sub_items:
+      - サラダ
+      - みそ汁
+  - pos_code: '4415'
+    name: ｾｯﾄ生野菜みそ汁
+    sub_items:
+      - サラダ
+      - みそ汁
+  - pos_code: '4764'
+    name: ｾｯﾄ生野菜みそ汁
+    sub_items:
+      - サラダ
+      - みそ汁
+  - pos_code: '9160'
+    name: ｾｯﾄ生野菜みそ汁
+    sub_items:
+      - サラダ
+      - みそ汁
+  - pos_code: '1161'
+    name: ｾｯﾄポテトみそ汁
+    sub_items:
+      - ポテトサラダ
+      - みそ汁
+  - pos_code: '4416'
+    name: ｾｯﾄポテトみそ汁
+    sub_items:
+      - ポテトサラダ
+      - みそ汁
+  - pos_code: '9161'
+    name: ｾｯﾄポテトみそ汁
+    sub_items:
+      - ポテトサラダ
+      - みそ汁
+  - pos_code: '1165'
+    name: ｾｯﾄお新香みそ汁
+    sub_items:
+      - お新香
+      - みそ汁
+  - pos_code: '4759'
+    name: ｾｯﾄお新香みそ汁
+    sub_items:
+      - お新香
+      - みそ汁
+  - pos_code: '9165'
+    name: ｾｯﾄお新香みそ汁
+    sub_items:
+      - お新香
+      - みそ汁
+  - pos_code: '1170'
+    name: ｾｯﾄキムチみそ汁
+    sub_items:
+      - キムチ
+      - みそ汁
+  - pos_code: '4760'
+    name: ｾｯﾄキムチみそ汁
+    sub_items:
+      - キムチ
+      - みそ汁
+  - pos_code: '9170'
+    name: ｾｯﾄキムチみそ汁
+    sub_items:
+      - キムチ
+      - みそ汁
+  - pos_code: '1171'
+    name: ｾｯﾄから揚げみそ汁
+    sub_items:
+      - から揚げ
+      - みそ汁
+  - pos_code: '4417'
+    name: ｾｯﾄから揚げみそ汁
+    sub_items:
+      - から揚げ
+      - みそ汁
+  - pos_code: '9171'
+    name: ｾｯﾄから揚げみそ汁
+    sub_items:
+      - から揚げ
+      - みそ汁
+  - pos_code: '1228'
+    name: TPとろろ
+    sub_items:
+      - とろろ
+  - pos_code: '9228'
+    name: TPとろろ
+    sub_items:
+      - とろろ
+  - pos_code: '1241'
+    name: 変更半熟
+    sub_items:
+      - 半熟玉子
+  - pos_code: '9241'
+    name: 変更半熟
+    sub_items:
+      - 半熟玉子
+  - pos_code: '1404'
+    name: 麦ご飯大盛(無料)
+    sub_items:
+      - 麦ご飯増量
+  - pos_code: '1405'
+    name: 豚角煮定食
+    sub_items:
+      - 豚角煮定食
+      - ご飯
+  - pos_code: '4379'
+    name: 豚角煮定食
+    sub_items:
+      - 豚角煮定食
+      - ご飯
+  - pos_code: '9405'
+    name: 豚角煮定食
+    sub_items:
+      - 豚角煮定食
+      - ご飯
+  - pos_code: '1450'
+    name: 鍋ＦＰ３食
+    sub_items:
+      - 牛鍋ＦＰ３食
+  - pos_code: '4611'
+    name: 鍋ＦＰ３食
+    sub_items:
+      - 牛鍋ＦＰ３食
+  - pos_code: '9450'
+    name: 鍋ＦＰ３食
+    sub_items:
+      - 牛鍋ＦＰ３食
+  - pos_code: '1451'
+    name: 鍋ＦＰ４食
+    sub_items:
+      - 牛鍋ＦＰ４食
+  - pos_code: '4612'
+    name: 鍋ＦＰ４食
+    sub_items:
+      - 牛鍋ＦＰ４食
+  - pos_code: '9451'
+    name: 鍋ＦＰ４食
+    sub_items:
+      - 牛鍋ＦＰ４食
+  - pos_code: '1455'
+    name: 鍋膳･牛すき
+    sub_items:
+      - 牛すき鍋膳
+      - 玉子
+  - pos_code: '4607'
+    name: 鍋膳･牛すき
+    sub_items:
+      - 牛すき鍋膳
+      - 玉子
+  - pos_code: '9455'
+    name: 鍋膳･牛すき
+    sub_items:
+      - 牛すき鍋膳
+      - 玉子
+  - pos_code: '1593'
+    name: 鰻重･2枚盛
+    sub_items:
+      - 鰻重･２枚盛
+  - pos_code: '9593'
+    name: 鰻重･2枚盛
+    sub_items:
+      - 鰻重･２枚盛
+  - pos_code: '1594'
+    name: 鰻サラ
+    sub_items:
+      - 鰻皿
+  - pos_code: '4292'
+    name: 鰻サラ
+    sub_items:
+      - 鰻皿
+  - pos_code: '9594'
+    name: 鰻サラ
+    sub_items:
+      - 鰻皿
+  - pos_code: '1595'
+    name: 鰻さら･2枚盛
+    sub_items:
+      - 鰻皿･２枚盛
+  - pos_code: '9595'
+    name: 鰻さら･2枚盛
+    sub_items:
+      - 鰻皿･２枚盛
+  - pos_code: '1596'
+    name: 鰻さら･3枚盛
+    sub_items:
+      - 鰻皿･３枚盛
+  - pos_code: '9596'
+    name: 鰻さら･3枚盛
+    sub_items:
+      - 鰻皿･３枚盛
+  - pos_code: '1598'
+    name: 鰻重S(牛小鉢)
+    sub_items:
+      - 鰻重
+      - 牛小鉢
+      - お新香
+  - pos_code: '9598'
+    name: 鰻重S(牛小鉢)
+    sub_items:
+      - 鰻重
+      - 牛小鉢
+      - お新香
+  - pos_code: '1599'
+    name: 鰻重S･2枚盛(牛小鉢)
+    sub_items:
+      - 鰻重･２枚盛
+      - 牛小鉢
+      - お新香
+  - pos_code: '9599'
+    name: 鰻重S･2枚盛(牛小鉢)
+    sub_items:
+      - 鰻重･２枚盛
+      - 牛小鉢
+      - お新香
+  - pos_code: '1659'
+    name: 牛丼･アタマ つゆだく
+    sub_items:
+      - 牛丼頭大ﾂﾕ多
+  - pos_code: '9659'
+    name: 牛丼･アタマ つゆだく
+    sub_items:
+      - 牛丼頭大ﾂﾕ多
+  - pos_code: '1667'
+    name: 変更ポテトサラダ
+    sub_items:
+      - ※変更ポテト
+  - pos_code: '9667'
+    name: 変更ポテトサラダ
+    sub_items:
+      - ※変更ポテト
+  - pos_code: '1672'
+    name: 黒カレー(牛)
+    sub_items:
+      - 牛黒カレー
+  - pos_code: '4265'
+    name: 黒カレー(牛)
+    sub_items:
+      - 牛黒カレー
+  - pos_code: '9672'
+    name: 黒カレー(牛)
+    sub_items:
+      - 牛黒カレー
+  - pos_code: '1673'
+    name: 黒カレー(肉ﾀﾞｸ)
+    sub_items:
+      - 肉ﾀﾞｸ牛黒ｶﾚｰ
+  - pos_code: '4266'
+    name: 黒カレー(肉ﾀﾞｸ)
+    sub_items:
+      - 肉ﾀﾞｸ牛黒ｶﾚｰ
+  - pos_code: '9673'
+    name: 黒カレー(肉ﾀﾞｸ)
+    sub_items:
+      - 肉ﾀﾞｸ牛黒ｶﾚｰ
+  - pos_code: '1677'
+    name: 黒カレー(から揚)
+    sub_items:
+      - から揚黒ｶﾚｰ
+      - から揚黒ｶﾚｰ
+  - pos_code: '4269'
+    name: 黒カレー(から揚)
+    sub_items:
+      - から揚黒ｶﾚｰ
+      - から揚黒ｶﾚｰ
+  - pos_code: '9677'
+    name: 黒カレー(から揚)
+    sub_items:
+      - から揚黒ｶﾚｰ
+      - から揚黒ｶﾚｰ
+  - pos_code: '1686'
+    name: 牛ハヤシ
+    sub_items:
+      - 牛ハヤシﾗｲｽ
+  - pos_code: '4917'
+    name: 牛ハヤシ
+    sub_items:
+      - 牛ハヤシﾗｲｽ
+  - pos_code: '9686'
+    name: 牛ハヤシ
+    sub_items:
+      - 牛ハヤシﾗｲｽ
+  - pos_code: '1740'
+    name: ねぎ半熟玉子
+    sub_items:
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4171'
+    name: ねぎ半熟玉子
+    sub_items:
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '9740'
+    name: ねぎ半熟玉子
+    sub_items:
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '2006'
+    name: D)牛丼･超特
+    sub_items:
+      - 牛丼  超特盛
+  - pos_code: '2582'
+    name: D)牛丼･超特
+    sub_items:
+      - 牛丼  超特盛
+  - pos_code: '2007'
+    name: D)牛さら・並
+    sub_items:
+      - 牛皿　並盛
+  - pos_code: '2607'
+    name: D)牛さら・並
+    sub_items:
+      - 牛皿　並盛
+  - pos_code: '2008'
+    name: D)牛さら・大
+    sub_items:
+      - 牛皿　大盛
+  - pos_code: '2608'
+    name: D)牛さら・大
+    sub_items:
+      - 牛皿　大盛
+  - pos_code: '2009'
+    name: D)牛さら・特
+    sub_items:
+      - 牛皿　特盛
+  - pos_code: '2609'
+    name: D)牛さら・特
+    sub_items:
+      - 牛皿　特盛
+  - pos_code: '2101'
+    name: D)牛丼･小(とろろ)
+    sub_items:
+      - とろろ牛丼 小盛
+  - pos_code: '2819'
+    name: D)牛丼･小(とろろ)
+    sub_items:
+      - とろろ牛丼 小盛
+  - pos_code: '2102'
+    name: D)牛丼･並(とろろ)
+    sub_items:
+      - とろろ牛丼 並盛
+  - pos_code: '2820'
+    name: D)牛丼･並(とろろ)
+    sub_items:
+      - とろろ牛丼 並盛
+  - pos_code: '2103'
+    name: D)牛丼･ｱﾀﾏ(とろろ)
+    sub_items:
+      - とろろ牛丼 アタマ
+  - pos_code: '2821'
+    name: D)牛丼･ｱﾀﾏ(とろろ)
+    sub_items:
+      - とろろ牛丼 アタマ
+  - pos_code: '2104'
+    name: D)牛丼･大(とろろ)
+    sub_items:
+      - とろろ牛丼 大盛
+  - pos_code: '2822'
+    name: D)牛丼･大(とろろ)
+    sub_items:
+      - とろろ牛丼 大盛
+  - pos_code: '2105'
+    name: D)牛丼･特(とろろ)
+    sub_items:
+      - とろろ牛丼 特盛
+  - pos_code: '2823'
+    name: D)牛丼･特(とろろ)
+    sub_items:
+      - とろろ牛丼 特盛
+  - pos_code: '2106'
+    name: D)牛丼･超特(とろろ)
+    sub_items:
+      - とろろ牛丼 超特盛
+  - pos_code: '2824'
+    name: D)牛丼･超特(とろろ)
+    sub_items:
+      - とろろ牛丼 超特盛
+  - pos_code: '2144'
+    name: D)鍋膳･牛すき
+    sub_items:
+      - 牛すき鍋膳
+      - 玉子
+  - pos_code: '2146'
+    name: D)丼･牛すき 並
+    sub_items:
+      - 牛すき丼･並
+  - pos_code: '2147'
+    name: D)丼･牛すき 大
+    sub_items:
+      - 牛すき丼･大
+  - pos_code: '2148'
+    name: D)鍋ＦＰ３食
+    sub_items:
+      - 牛鍋ＦＰ３食
+  - pos_code: '2672'
+    name: D)鍋ＦＰ３食
+    sub_items:
+      - 牛鍋ＦＰ３食
+  - pos_code: '2707'
+    name: D)鍋ＦＰ３食
+    sub_items:
+      - 牛鍋ＦＰ３食
+  - pos_code: '2149'
+    name: D)鍋ＦＰ４食
+    sub_items:
+      - 牛鍋ＦＰ４食
+  - pos_code: '2673'
+    name: D)鍋ＦＰ４食
+    sub_items:
+      - 牛鍋ＦＰ４食
+  - pos_code: '2708'
+    name: D)鍋ＦＰ４食
+    sub_items:
+      - 牛鍋ＦＰ４食
+  - pos_code: '2160'
+    name: D)鰻重S(牛小鉢)
+    sub_items:
+      - 鰻重
+      - 牛小鉢
+      - お新香
+  - pos_code: '2637'
+    name: D)鰻重S(牛小鉢)
+    sub_items:
+      - 鰻重
+      - 牛小鉢
+      - お新香
+  - pos_code: '2161'
+    name: D)鰻重S･2枚盛(牛小鉢
+    sub_items:
+      - 鰻重･２枚盛
+      - 牛小鉢
+      - お新香
+  - pos_code: '2638'
+    name: D)鰻重S･2枚盛(牛小鉢
+    sub_items:
+      - 鰻重･２枚盛
+      - 牛小鉢
+      - お新香
+  - pos_code: '2163'
+    name: D)半熟ｽﾀﾐﾅ超特盛
+    sub_items:
+      - ｽﾀﾐﾅ超特半玉
+      - 追い飯
+      - ﾆﾝﾆｸﾏｼﾏｼだれ
+      - 半熟玉子
+  - pos_code: '2218'
+    name: D)黒カレー(から揚)
+    sub_items:
+      - から揚黒ｶﾚｰ
+      - から揚黒ｶﾚｰ
+  - pos_code: '2275'
+    name: D)とん汁(無料)
+    sub_items:
+      - 豚汁
+  - pos_code: '2300'
+    name: 唐揚げ６個
+    sub_items:
+      - から揚げ６個
+  - pos_code: '2301'
+    name: 唐揚げ９個
+    sub_items:
+      - から揚げ９個
+  - pos_code: '2325'
+    name: D)オム･牛ハヤシ
+    sub_items:
+      - 牛オムハヤシライス
+      - オム玉子
+  - pos_code: '2326'
+    name: D)オム･牛ﾊﾔｼ(肉ﾀﾞｸ)
+    sub_items:
+      - 肉だく牛オムハヤシライス
+      - オム玉子
+  - pos_code: '2327'
+    name: D)牛ハヤシ
+    sub_items:
+      - 牛ハヤシﾗｲｽ
+  - pos_code: '2328'
+    name: D)牛ハヤシ(肉ﾀﾞｸ)
+    sub_items:
+      - 肉だく牛ハヤシライス
+  - pos_code: '2560'
+    name: D)牛丼お新香とん汁S
+    sub_items:
+      - お新香
+      - 豚汁
+  - pos_code: '2561'
+    name: D)ﾁｰｽﾞ牛丼ｻﾗﾀﾞS
+    sub_items:
+      - サラダ
+      - みそ汁
+  - pos_code: '2562'
+    name: D)ねぎ玉牛丼ｻﾗﾀﾞS
+    sub_items:
+      - サラダ
+      - みそ汁
+      - 玉子
+  - pos_code: '2563'
+    name: D)明高ﾏﾖ牛丼ｻﾗﾀﾞS
+    sub_items:
+      - サラダ
+      - みそ汁
+  - pos_code: '2564'
+    name: D)牛丼･油そば･玉子S
+    sub_items:
+      - 油そば(酢･ﾗｰ油)
+      - 玉子
+  - pos_code: '2565'
+    name: D)牛丼･油そば･ｷﾑﾁS
+    sub_items:
+      - 油そば(酢･ﾗｰ油)
+      - キムチ
+  - pos_code: '2807'
+    name: ☆D)牛丼･小
+    sub_items:
+      - 牛丼　小
+  - pos_code: '2808'
+    name: ☆D)牛丼･並
+    sub_items:
+      - 牛丼　並
+  - pos_code: '2809'
+    name: ☆D)牛丼･アタマ
+    sub_items:
+      - 牛丼　アタマ
+  - pos_code: '2810'
+    name: ☆D)牛丼･大
+    sub_items:
+      - 牛丼　大
+  - pos_code: '2811'
+    name: ☆D)牛丼･特
+    sub_items:
+      - 牛丼　特
+  - pos_code: '2812'
+    name: ☆D)牛丼･超特盛
+    sub_items:
+      - 牛丼　超特
+  - pos_code: '4046'
+    name: 牛丼・油そば・肉ﾐｿﾈｷﾞ
+    sub_items:
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4088'
+    name: 牛丼・油そば・肉ﾐｿﾈｷﾞ
+    sub_items:
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4106'
+    name: 単)とろろ
+    sub_items:
+      - とろろ
+  - pos_code: '4270'
+    name: 黒カレー(チーズ)
+    sub_items:
+      - チーズ黒ｶﾚｰ
+  - pos_code: '4152'
+    name: 黒豚味噌重
+    sub_items:
+      - 黒豚味噌焼重
+  - pos_code: '4157'
+    name: 鰻重牛小鉢Ｓ
+    sub_items:
+      - 鰻重
+      - 牛小鉢
+  - pos_code: '4158'
+    name: ２枚鰻重牛小鉢Ｓ
+    sub_items:
+      - 鰻重･２枚盛
+      - 牛小鉢
+  - pos_code: '4196'
+    name: 豚丼･小(ねぎ半熟)
+    sub_items:
+      - 豚丼 小盛
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4197'
+    name: 豚丼･並(ねぎ半熟)
+    sub_items:
+      - 豚丼 並盛
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4198'
+    name: 豚丼･ｱﾀﾏ(ねぎ半熟)
+    sub_items:
+      - 豚丼 ｱﾀﾏ大
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4199'
+    name: 豚丼･大(ねぎ半熟)
+    sub_items:
+      - 豚丼 大盛
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4200'
+    name: 豚丼･特(ねぎ半熟)
+    sub_items:
+      - 豚丼 特盛
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4201'
+    name: 豚丼･超特(ねぎ半熟)
+    sub_items:
+      - 豚丼 超特盛
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4204'
+    name: 豚丼･小(キムチ)
+    sub_items:
+      - 豚丼 小盛
+      - キムチ
+  - pos_code: '4205'
+    name: 豚丼･並(キムチ)
+    sub_items:
+      - 豚丼 並盛
+      - キムチ
+  - pos_code: '4206'
+    name: 豚丼･ｱﾀﾏ(キムチ)
+    sub_items:
+      - 豚丼 アタマ
+      - キムチ
+  - pos_code: '4207'
+    name: 豚丼･大(キムチ)
+    sub_items:
+      - 豚丼 大盛
+      - キムチ
+  - pos_code: '4208'
+    name: 豚丼･特(キムチ)
+    sub_items:
+      - 豚丼 特盛
+      - キムチ
+  - pos_code: '4209'
+    name: 豚丼･超特(キムチ)
+    sub_items:
+      - 豚丼 超特盛
+      - キムチ
+  - pos_code: '4230'
+    name: 単)ジンギスカン
+    sub_items:
+      - 単)ｼﾞﾝｷﾞｽｶﾝ
+      - たれ
+  - pos_code: '4271'
+    name: オム･黒ｶﾚｰ(牛)
+    sub_items:
+      - 牛オム黒ｶﾚｰ
+      - オム玉子
+  - pos_code: '4279'
+    name: 豚丼･小(ねぎ玉)
+    sub_items:
+      - 豚丼 小盛
+      - ねぎ
+      - 玉子
+  - pos_code: '4280'
+    name: 豚丼･並(ねぎ玉)
+    sub_items:
+      - 豚丼 並盛
+      - ねぎ
+      - 玉子
+  - pos_code: '4281'
+    name: 豚丼･アタマ(ねぎ玉)
+    sub_items:
+      - 豚丼 ｱﾀﾏ大
+      - ねぎ
+      - 玉子
+  - pos_code: '4282'
+    name: 豚丼･大(ねぎ玉)
+    sub_items:
+      - 豚丼 大盛
+      - ねぎ
+      - 玉子
+  - pos_code: '4283'
+    name: 豚丼･特(ねぎ玉)
+    sub_items:
+      - 豚丼 特盛
+      - ねぎ
+      - 玉子
+  - pos_code: '4284'
+    name: 豚丼･超特(ねぎ玉)
+    sub_items:
+      - 豚丼 超特盛
+      - ねぎ
+      - 玉子
+  - pos_code: '4291'
+    name: ２枚鰻重
+    sub_items:
+      - 鰻重･２枚盛
+  - pos_code: '4293'
+    name: ２枚鰻サラ
+    sub_items:
+      - 鰻皿･２枚盛
+  - pos_code: '4294'
+    name: ３枚鰻サラ
+    sub_items:
+      - 鰻皿･３枚盛
+  - pos_code: '4311'
+    name: から揚丼･並(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢唐揚 並
+      - おろしポン酢
+  - pos_code: '4312'
+    name: から揚丼･ｱﾀﾏ(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢唐揚 頭
+      - おろしポン酢
+  - pos_code: '4313'
+    name: から揚丼･大(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢唐揚 大
+      - おろしポン酢
+  - pos_code: '4314'
+    name: から揚丼･特(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢唐揚 特
+      - おろしポン酢
+  - pos_code: '4373'
+    name: 豚丼･小(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 肉味噌ねぎ豚丼　小
+      - ご飯
+  - pos_code: '4374'
+    name: 豚丼･並(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 肉味噌ねぎ豚丼　並
+      - ご飯
+  - pos_code: '4375'
+    name: 豚丼･ｱﾀﾏ(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 肉味噌ねぎ豚丼　アタマ
+      - ご飯
+  - pos_code: '4376'
+    name: 豚丼･大(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 肉味噌ねぎ豚丼　大
+      - ご飯
+  - pos_code: '4377'
+    name: 豚丼･特(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 肉味噌ねぎ豚丼　特
+      - ご飯
+  - pos_code: '4378'
+    name: 豚丼･超特(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 肉味噌ねぎ豚丼　超特盛
+      - ご飯
+  - pos_code: '1489'
+    name: 豚角煮定食(牛小鉢)
+    sub_items:
+      - 豚角煮定食
+      - ご飯
+      - 牛小鉢
+  - pos_code: '4381'
+    name: 豚角煮定食(牛小鉢)
+    sub_items:
+      - 豚角煮定食
+      - ご飯
+      - 牛小鉢
+  - pos_code: '9489'
+    name: 豚角煮定食(牛小鉢)
+    sub_items:
+      - 豚角煮定食
+      - ご飯
+      - 牛小鉢
+  - pos_code: '4403'
+    name: から揚丼･並(ﾀﾙﾀﾙ)
+    sub_items:
+      - ﾀﾙﾀﾙ唐揚 並
+      - タルタル
+  - pos_code: '4404'
+    name: から揚丼･ｱﾀﾏ(ﾀﾙﾀﾙ)
+    sub_items:
+      - ﾀﾙﾀﾙ唐揚 頭
+      - タルタル
+  - pos_code: '4405'
+    name: から揚丼･大(ﾀﾙﾀﾙ)
+    sub_items:
+      - ﾀﾙﾀﾙ唐揚 大
+      - タルタル
+  - pos_code: '4406'
+    name: から揚丼･特(ﾀﾙﾀﾙ)
+    sub_items:
+      - ﾀﾙﾀﾙ唐揚 特
+      - タルタル
+  - pos_code: '4305'
+    name: 牛丼･小(とろろ)
+    sub_items:
+      - とろろ牛丼･小盛
+  - pos_code: '4441'
+    name: 牛丼･小(とろろ)
+    sub_items:
+      - とろろ牛丼･小盛
+  - pos_code: '4306'
+    name: 牛丼･並(とろろ)
+    sub_items:
+      - とろろ牛丼･並盛
+  - pos_code: '4442'
+    name: 牛丼･並(とろろ)
+    sub_items:
+      - とろろ牛丼･並盛
+  - pos_code: '4307'
+    name: 牛丼･ｱﾀﾏ(とろろ)
+    sub_items:
+      - とろろ牛丼･アタマ
+  - pos_code: '4443'
+    name: 牛丼･ｱﾀﾏ(とろろ)
+    sub_items:
+      - とろろ牛丼･アタマ
+  - pos_code: '4308'
+    name: 牛丼･大(とろろ)
+    sub_items:
+      - とろろ牛丼･大盛
+  - pos_code: '4444'
+    name: 牛丼･大(とろろ)
+    sub_items:
+      - とろろ牛丼･大盛
+  - pos_code: '4309'
+    name: 牛丼･特(とろろ)
+    sub_items:
+      - とろろ牛丼･特盛
+  - pos_code: '4445'
+    name: 牛丼･特(とろろ)
+    sub_items:
+      - とろろ牛丼･特盛
+  - pos_code: '4310'
+    name: 牛丼･超特(とろろ)
+    sub_items:
+      - とろろ牛丼･超特盛
+  - pos_code: '4446'
+    name: 牛丼･超特(とろろ)
+    sub_items:
+      - とろろ牛丼･超特盛
+  - pos_code: '4554'
+    name: 豚丼･小(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 小
+      - 明太高菜マヨ
+  - pos_code: '4555'
+    name: 豚丼･並(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 並
+      - 明太高菜マヨ
+  - pos_code: '4556'
+    name: 豚丼･ｱﾀﾏ(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 頭
+      - 明太高菜マヨ
+  - pos_code: '4557'
+    name: 豚丼･大(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 大
+      - 明太高菜マヨ
+  - pos_code: '4558'
+    name: 豚丼･特(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 特
+      - 明太高菜マヨ
+  - pos_code: '4559'
+    name: 豚丼･超特(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 超特
+      - 明太高菜マヨ
+  - pos_code: '4560'
+    name: 唐揚･並(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜ﾏﾖ唐揚丼 並
+      - 明太高菜マヨ
+  - pos_code: '4561'
+    name: 唐揚･ｱﾀﾏ(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜ﾏﾖ唐揚丼 頭
+      - 明太高菜マヨ
+  - pos_code: '4562'
+    name: 唐揚･大(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜ﾏﾖ唐揚丼 大
+      - 明太高菜マヨ
+  - pos_code: '4563'
+    name: 唐揚･特(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜ﾏﾖ唐揚丼 特
+      - 明太高菜マヨ
+  - pos_code: '4714'
+    name: 豚丼･小(チーズ)
+    sub_items:
+      - 豚丼 小盛
+      - チーズ
+  - pos_code: '4715'
+    name: 豚丼･並(チーズ)
+    sub_items:
+      - 豚丼 並盛
+      - チーズ
+  - pos_code: '4716'
+    name: 豚丼･アタマ(チーズ)
+    sub_items:
+      - 豚丼 ｱﾀﾏ大
+      - チーズ
+  - pos_code: '4717'
+    name: 豚丼･大(チーズ)
+    sub_items:
+      - 豚丼 大盛
+      - チーズ
+  - pos_code: '4718'
+    name: 豚丼･特(チーズ)
+    sub_items:
+      - 豚丼 特盛
+      - チーズ
+  - pos_code: '4719'
+    name: 豚丼･超特(チーズ)
+    sub_items:
+      - 豚丼 超特盛
+      - チーズ
+  - pos_code: '4808'
+    name: 変更ご飯軽め
+    sub_items:
+      - ご飯少なめ
+  - pos_code: '4844'
+    name: ☆並
+    sub_items:
+      - 牛丼　並
+  - pos_code: '4845'
+    name: ☆つゆだく
+    sub_items:
+      - 牛丼並ﾂﾕﾀﾞｸ
+  - pos_code: '4846'
+    name: ☆つゆぬき
+    sub_items:
+      - 牛丼並ﾂﾕﾇｷ
+  - pos_code: '4908'
+    name: ・並
+    sub_items:
+      - 牛丼　並
+  - pos_code: '4919'
+    name: オム･牛ハヤシ
+    sub_items:
+      - 牛オムハヤシライス
+      - オム玉子
+  - pos_code: '4920'
+    name: オム･牛ﾊﾔｼ(肉ﾀﾞｸ)
+    sub_items:
+      - 肉だく牛オムハヤシライス
+      - オム玉子
+  - pos_code: '5210'
+    name: サラダ３ みそ汁３
+    sub_items:
+      - みそ汁
+      - みそ汁
+  - pos_code: '5218'
+    name: 牛小鉢
+    sub_items:
+      - 牛小鉢
+  - pos_code: '9556'
+    name: 変)飯増量(無料)
+    sub_items:
+      - ご飯大盛
+  - pos_code: '1151'
+    name: CP牛丼 並 ３丁
+    sub_items:
+      - 牛丼　並
+      - 牛丼　並
+      - 牛小鉢
+  - pos_code: '9151'
+    name: CP牛丼 並 ３丁
+    sub_items:
+      - 牛丼　並
+      - 牛丼　並
+      - 牛小鉢
+  - pos_code: '1152'
+    name: CP牛丼 並 ４丁
+    sub_items:
+      - 牛丼　並
+      - 牛丼　並
+      - 牛小鉢
+      - 牛小鉢
+  - pos_code: '9152'
+    name: CP牛丼 並 ４丁
+    sub_items:
+      - 牛丼　並
+      - 牛丼　並
+      - 牛小鉢
+      - 牛小鉢
+  - pos_code: '1209'
+    name: ミニカレーｾｯﾄ
+    sub_items:
+      - ﾐﾆカレーｾｯﾄ
+      - ﾐﾆカレーｾｯﾄ
+  - pos_code: '4175'
+    name: ミニカレーｾｯﾄ
+    sub_items:
+      - ﾐﾆカレーｾｯﾄ
+      - ﾐﾆカレーｾｯﾄ
+  - pos_code: '9209'
+    name: ミニカレーｾｯﾄ
+    sub_items:
+      - ﾐﾆカレーｾｯﾄ
+      - ﾐﾆカレーｾｯﾄ
+  - pos_code: '1272'
+    name: 半熟)ｽﾀﾐﾅ超特盛丼
+    sub_items:
+      - ｽﾀﾐﾅ超特半玉
+      - 追い飯
+      - ﾆﾝﾆｸﾏｼﾏｼだれ
+      - 半熟玉子
+  - pos_code: '4130'
+    name: 半熟)ｽﾀﾐﾅ超特盛丼
+    sub_items:
+      - ｽﾀﾐﾅ超特半玉
+      - 追い飯
+      - ﾆﾝﾆｸﾏｼﾏｼだれ
+      - 半熟玉子
+  - pos_code: '9272'
+    name: 半熟)ｽﾀﾐﾅ超特盛丼
+    sub_items:
+      - ｽﾀﾐﾅ超特半玉
+      - 追い飯
+      - ﾆﾝﾆｸﾏｼﾏｼだれ
+      - 半熟玉子
+  - pos_code: '2162'
+    name: D)ｽﾀﾐﾅ超特盛丼
+    sub_items:
+      - ｽﾀﾐﾅ超特盛丼
+      - 追い飯
+      - ﾆﾝﾆｸﾏｼﾏｼだれ
+      - 玉子
+  - pos_code: '2249'
+    name: D)ミニ牛丼セット
+    sub_items:
+      - ﾐﾆ牛丼ｾｯﾄ
+      - ﾐﾆ牛丼ｾｯﾄ
+  - pos_code: '2250'
+    name: D)ミニカレーセット
+    sub_items:
+      - ﾐﾆカレーｾｯﾄ
+      - ﾐﾆカレーｾｯﾄ
+  - pos_code: '2304'
+    name: D)しじみ汁
+    sub_items:
+      - しじみ汁
+  - pos_code: '4160'
+    name: トマトソース
+    sub_items:
+      - トマトソース
+  - pos_code: '4161'
+    name: サルサソース
+    sub_items:
+      - サルサソース
+  - pos_code: '4816'
+    name: 麦ご飯少なめ
+    sub_items:
+      - 麦ご飯少なめ
+  - pos_code: '5202'
+    name: 唐辛子(持帰り)
+    sub_items:
+      - 唐辛子
+  - pos_code: '5204'
+    name: ﾆﾝﾆｸﾏｼﾏｼたれ(持帰り)
+    sub_items:
+      - ﾆﾝﾆｸﾏｼﾏｼだれ
+  - pos_code: '5205'
+    name: たれ(持帰り)
+    sub_items:
+      - たれ
+  - pos_code: '5995'
+    name: ごまドレッシング
+    sub_items:
+      - ごまドレッシング
+  - pos_code: '5996'
+    name: 和風ドレッング
+    sub_items:
+      - 和風ドレッング
+  - pos_code: '4471'
+    name: アタマの大盛
+    sub_items:
+      - 牛丼　アタマ
+  - pos_code: '4585'
+    name: アタマの大盛
+    sub_items:
+      - 牛丼　アタマ
+  - pos_code: '9446'
+    name: ☆)しじみ汁
+    sub_items:
+      - しじみ汁
+  - pos_code: '1015'
+    name: ＴＰ肉味噌ねぎ
+    sub_items:
+      - TP肉味噌
+  - pos_code: '9015'
+    name: ＴＰ肉味噌ねぎ
+    sub_items:
+      - TP肉味噌
+  - pos_code: '1018'
+    name: ＴＰねぎラー油
+    sub_items:
+      - ねぎラー油
+  - pos_code: '4214'
+    name: ＴＰねぎラー油
+    sub_items:
+      - ねぎラー油
+  - pos_code: '9018'
+    name: ＴＰねぎラー油
+    sub_items:
+      - ねぎラー油
+  - pos_code: '1038'
+    name: 肉だく(牛小鉢)
+    sub_items:
+      - 肉だく
+  - pos_code: '4232'
+    name: 肉だく(牛小鉢)
+    sub_items:
+      - 肉だく
+  - pos_code: '9038'
+    name: 肉だく(牛小鉢)
+    sub_items:
+      - 肉だく
+  - pos_code: '1150'
+    name: CP牛丼 並 ２丁
+    sub_items:
+      - 牛丼　並
+      - 牛丼　並
+  - pos_code: '9150'
+    name: CP牛丼 並 ２丁
+    sub_items:
+      - 牛丼　並
+      - 牛丼　並
+  - pos_code: '1221'
+    name: お新香
+    sub_items:
+      - お新香
+  - pos_code: '4690'
+    name: お新香
+    sub_items:
+      - お新香
+  - pos_code: '9221'
+    name: お新香
+    sub_items:
+      - お新香
+  - pos_code: '1222'
+    name: 玉子
+    sub_items:
+      - 玉子
+  - pos_code: '4170'
+    name: 玉子
+    sub_items:
+      - 玉子
+  - pos_code: '9222'
+    name: 玉子
+    sub_items:
+      - 玉子
+  - pos_code: '1223'
+    name: 半熟玉子
+    sub_items:
+      - 半熟玉子
+  - pos_code: '4418'
+    name: 半熟玉子
+    sub_items:
+      - 半熟玉子
+  - pos_code: '9223'
+    name: 半熟玉子
+    sub_items:
+      - 半熟玉子
+  - pos_code: '1224'
+    name: みそ汁
+    sub_items:
+      - みそ汁
+  - pos_code: '4414'
+    name: みそ汁
+    sub_items:
+      - みそ汁
+  - pos_code: '9224'
+    name: みそ汁
+    sub_items:
+      - みそ汁
+  - pos_code: '1225'
+    name: ご飯
+    sub_items:
+      - ご飯
+  - pos_code: '4228'
+    name: ご飯
+    sub_items:
+      - ご飯
+  - pos_code: '9225'
+    name: ご飯
+    sub_items:
+      - ご飯
+  - pos_code: '1235'
+    name: 別納豆
+    sub_items:
+      - 納豆
+  - pos_code: '9235'
+    name: 別納豆
+    sub_items:
+      - 納豆
+  - pos_code: '1238'
+    name: 生野菜サラダ
+    sub_items:
+      - サラダ
+  - pos_code: '4761'
+    name: 生野菜サラダ
+    sub_items:
+      - サラダ
+  - pos_code: '4763'
+    name: 生野菜サラダ
+    sub_items:
+      - サラダ
+  - pos_code: '9238'
+    name: 生野菜サラダ
+    sub_items:
+      - サラダ
+  - pos_code: '1242'
+    name: キムチ
+    sub_items:
+      - キムチ
+  - pos_code: '4215'
+    name: キムチ
+    sub_items:
+      - キムチ
+  - pos_code: '9242'
+    name: キムチ
+    sub_items:
+      - キムチ
+  - pos_code: '1252'
+    name: 変更しじみ汁
+    sub_items:
+      - ※変更しじみ
+  - pos_code: '4225'
+    name: 変更しじみ汁
+    sub_items:
+      - ※変更しじみ
+  - pos_code: '9252'
+    name: 変更しじみ汁
+    sub_items:
+      - ※変更しじみ
+  - pos_code: '1258'
+    name: 変更とん汁
+    sub_items:
+      - ※変更豚汁
+  - pos_code: '4223'
+    name: 変更とん汁
+    sub_items:
+      - ※変更豚汁
+  - pos_code: '9258'
+    name: 変更とん汁
+    sub_items:
+      - ※変更豚汁
+  - pos_code: '1273'
+    name: あさり汁
+    sub_items:
+      - あさり汁
+  - pos_code: '4138'
+    name: あさり汁
+    sub_items:
+      - あさり汁
+  - pos_code: '9273'
+    name: あさり汁
+    sub_items:
+      - あさり汁
+  - pos_code: '1274'
+    name: 変更あさり汁
+    sub_items:
+      - ※変更あさり
+  - pos_code: '4224'
+    name: 変更あさり汁
+    sub_items:
+      - ※変更あさり
+  - pos_code: '9274'
+    name: 変更あさり汁
+    sub_items:
+      - ※変更あさり
+  - pos_code: '1402'
+    name: とろろ
+    sub_items:
+      - とろろ
+  - pos_code: '4239'
+    name: とろろ
+    sub_items:
+      - とろろ
+  - pos_code: '9402'
+    name: とろろ
+    sub_items:
+      - とろろ
+  - pos_code: '9404'
+    name: 変)麦飯増量(無料)
+    sub_items:
+      - 麦ご飯増量
+  - pos_code: '1447'
+    name: 単)肉味噌ねぎ
+    sub_items:
+      - 単)肉味噌
+  - pos_code: '4454'
+    name: 単)肉味噌ねぎ
+    sub_items:
+      - 単)肉味噌
+  - pos_code: '9447'
+    name: 単)肉味噌ねぎ
+    sub_items:
+      - 単)肉味噌
+  - pos_code: '1592'
+    name: 鰻重
+    sub_items:
+      - 鰻重
+  - pos_code: '4290'
+    name: 鰻重
+    sub_items:
+      - 鰻重
+  - pos_code: '9592'
+    name: 鰻重
+    sub_items:
+      - 鰻重
+  - pos_code: '1597'
+    name: 鰻ご飯増量
+    sub_items:
+      - 鰻ご飯増量
+  - pos_code: '4594'
+    name: 鰻ご飯増量
+    sub_items:
+      - 鰻ご飯増量
+  - pos_code: '9597'
+    name: 鰻ご飯増量
+    sub_items:
+      - 鰻ご飯増量
+  - pos_code: '1665'
+    name: ポテトサラダ
+    sub_items:
+      - ポテトサラダ
+  - pos_code: '4762'
+    name: ポテトサラダ
+    sub_items:
+      - ポテトサラダ
+  - pos_code: '9665'
+    name: ポテトサラダ
+    sub_items:
+      - ポテトサラダ
+  - pos_code: '1671'
+    name: 黒カレー
+    sub_items:
+      - 黒カレー
+  - pos_code: '4264'
+    name: 黒カレー
+    sub_items:
+      - 黒カレー
+  - pos_code: '9671'
+    name: 黒カレー
+    sub_items:
+      - 黒カレー
+  - pos_code: '1741'
+    name: ねぎ玉子
+    sub_items:
+      - ねぎ
+      - 玉子
+  - pos_code: '4411'
+    name: ねぎ玉子
+    sub_items:
+      - ねぎ
+      - 玉子
+  - pos_code: '9741'
+    name: ねぎ玉子
+    sub_items:
+      - ねぎ
+      - 玉子
+  - pos_code: '1775'
+    name: から揚丼･並
+    sub_items:
+      - 唐揚げ丼 並
+  - pos_code: '4384'
+    name: から揚丼･並
+    sub_items:
+      - 唐揚げ丼 並
+  - pos_code: '9775'
+    name: から揚丼･並
+    sub_items:
+      - 唐揚げ丼 並
+  - pos_code: '1776'
+    name: から揚丼･ｱﾀﾏ
+    sub_items:
+      - 唐揚げ丼 頭
+  - pos_code: '4385'
+    name: から揚丼･ｱﾀﾏ
+    sub_items:
+      - 唐揚げ丼 頭
+  - pos_code: '9776'
+    name: から揚丼･ｱﾀﾏ
+    sub_items:
+      - 唐揚げ丼 頭
+  - pos_code: '1777'
+    name: から揚丼･大
+    sub_items:
+      - 唐揚げ丼 大
+  - pos_code: '4386'
+    name: から揚丼･大
+    sub_items:
+      - 唐揚げ丼 大
+  - pos_code: '9777'
+    name: から揚丼･大
+    sub_items:
+      - 唐揚げ丼 大
+  - pos_code: '1778'
+    name: から揚丼･特
+    sub_items:
+      - 唐揚げ丼 特
+  - pos_code: '4387'
+    name: から揚丼･特
+    sub_items:
+      - 唐揚げ丼 特
+  - pos_code: '9778'
+    name: から揚丼･特
+    sub_items:
+      - 唐揚げ丼 特
+  - pos_code: '1788'
+    name: 単)明太高菜マヨ
+    sub_items:
+      - 明太高菜
+      - マヨソース
+  - pos_code: '4456'
+    name: 単)明太高菜マヨ
+    sub_items:
+      - 明太高菜
+      - マヨソース
+  - pos_code: '9788'
+    name: 単)明太高菜マヨ
+    sub_items:
+      - 明太高菜
+      - マヨソース
+  - pos_code: '1789'
+    name: 単)から揚げ
+    sub_items:
+      - から揚げ
+  - pos_code: '9789'
+    name: 単)から揚げ
+    sub_items:
+      - から揚げ
+  - pos_code: '1791'
+    name: ＴＰタルタル
+    sub_items:
+      - TPタルタル
+      - タルタル
+  - pos_code: '9791'
+    name: ＴＰタルタル
+    sub_items:
+      - TPタルタル
+      - タルタル
+  - pos_code: '1794'
+    name: ＴＰねぎタレ
+    sub_items:
+      - TPねぎタレ
+  - pos_code: '1795'
+    name: TPオム玉子
+    sub_items:
+      - TPオム玉子
+  - pos_code: '4142'
+    name: TPオム玉子
+    sub_items:
+      - TPオム玉子
+  - pos_code: '9795'
+    name: TPオム玉子
+    sub_items:
+      - TPオム玉子
+  - pos_code: '1803'
+    name: TP鬼おろしポン酢
+    sub_items:
+      - TPｵﾛｼポン酢
+  - pos_code: '9803'
+    name: TP鬼おろしポン酢
+    sub_items:
+      - TPｵﾛｼポン酢
+  - pos_code: '1805'
+    name: 単)鬼おろしポン酢
+    sub_items:
+      - 単)ｵﾛｼポン酢
+  - pos_code: '4302'
+    name: 単)鬼おろしポン酢
+    sub_items:
+      - 単)ｵﾛｼポン酢
+  - pos_code: '9805'
+    name: 単)鬼おろしポン酢
+    sub_items:
+      - 単)ｵﾛｼポン酢
+  - pos_code: '1812'
+    name: ＴＰ明太高菜マヨ
+    sub_items:
+      - 明太高菜
+      - マヨソース
+  - pos_code: '9812'
+    name: ＴＰ明太高菜マヨ
+    sub_items:
+      - 明太高菜
+      - マヨソース
+  - pos_code: '2012'
+    name: D)牛丼･ｱﾀﾏ(ねぎ半熟
+    sub_items:
+      - 牛丼　ｱﾀﾏ大
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '2585'
+    name: D)牛丼･ｱﾀﾏ(ねぎ半熟
+    sub_items:
+      - 牛丼　ｱﾀﾏ大
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '2013'
+    name: D)牛丼･大(ねぎ半熟
+    sub_items:
+      - 牛丼　大
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '2586'
+    name: D)牛丼･大(ねぎ半熟
+    sub_items:
+      - 牛丼　大
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '2014'
+    name: D)牛丼･特(ねぎ半熟
+    sub_items:
+      - 牛丼　特
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '2587'
+    name: D)牛丼･特(ねぎ半熟
+    sub_items:
+      - 牛丼　特
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '2015'
+    name: D)牛丼･超特(ねぎ半熟
+    sub_items:
+      - 牛丼　超特盛
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '2588'
+    name: D)牛丼･超特(ねぎ半熟
+    sub_items:
+      - 牛丼　超特盛
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '2016'
+    name: D)牛丼･小(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 小
+      - おろしポン酢
+  - pos_code: '2741'
+    name: D)牛丼･小(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 小
+      - おろしポン酢
+  - pos_code: '2017'
+    name: D)牛丼･並(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 並
+      - おろしポン酢
+  - pos_code: '2742'
+    name: D)牛丼･並(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 並
+      - おろしポン酢
+  - pos_code: '2018'
+    name: D)牛丼･ｱﾀﾏ(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 頭
+      - おろしポン酢
+  - pos_code: '2743'
+    name: D)牛丼･ｱﾀﾏ(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 頭
+      - おろしポン酢
+  - pos_code: '2019'
+    name: D)牛丼･大(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 大
+      - おろしポン酢
+  - pos_code: '2744'
+    name: D)牛丼･大(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 大
+      - おろしポン酢
+  - pos_code: '2020'
+    name: D)牛丼･特(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 特
+      - おろしポン酢
+  - pos_code: '2745'
+    name: D)牛丼･特(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 特
+      - おろしポン酢
+  - pos_code: '2021'
+    name: D)牛丼･超特(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 超特
+      - おろしポン酢
+  - pos_code: '2746'
+    name: D)牛丼･超特(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 超特
+      - おろしポン酢
+  - pos_code: '2022'
+    name: D)牛丼･小(ねぎ玉)
+    sub_items:
+      - 牛丼 小盛
+      - ねぎ
+      - 玉子
+  - pos_code: '2715'
+    name: D)牛丼･小(ねぎ玉)
+    sub_items:
+      - 牛丼 小盛
+      - ねぎ
+      - 玉子
+  - pos_code: '2023'
+    name: D)牛丼･並(ねぎ玉)
+    sub_items:
+      - 牛丼 並盛
+      - ねぎ
+      - 玉子
+  - pos_code: '2716'
+    name: D)牛丼･並(ねぎ玉)
+    sub_items:
+      - 牛丼 並盛
+      - ねぎ
+      - 玉子
+  - pos_code: '2024'
+    name: D)牛丼･ｱﾀﾏ(ねぎ玉)
+    sub_items:
+      - 牛丼 ｱﾀﾏ大
+      - ねぎ
+      - 玉子
+  - pos_code: '2717'
+    name: D)牛丼･ｱﾀﾏ(ねぎ玉)
+    sub_items:
+      - 牛丼 ｱﾀﾏ大
+      - ねぎ
+      - 玉子
+  - pos_code: '2025'
+    name: D)牛丼･大(ねぎ玉)
+    sub_items:
+      - 牛丼 大盛
+      - ねぎ
+      - 玉子
+  - pos_code: '2718'
+    name: D)牛丼･大(ねぎ玉)
+    sub_items:
+      - 牛丼 大盛
+      - ねぎ
+      - 玉子
+  - pos_code: '2026'
+    name: D)牛丼･特(ねぎ玉)
+    sub_items:
+      - 牛丼 特盛
+      - ねぎ
+      - 玉子
+  - pos_code: '2719'
+    name: D)牛丼･特(ねぎ玉)
+    sub_items:
+      - 牛丼 特盛
+      - ねぎ
+      - 玉子
+  - pos_code: '2027'
+    name: D)牛丼･超特(ねぎ玉)
+    sub_items:
+      - 牛丼 超特盛
+      - ねぎ
+      - 玉子
+  - pos_code: '2720'
+    name: D)牛丼･超特(ねぎ玉)
+    sub_items:
+      - 牛丼 超特盛
+      - ねぎ
+      - 玉子
+  - pos_code: '1130'
+    name: 焼肉丼･並
+    sub_items:
+      - 牛焼肉丼 並
+  - pos_code: '4319'
+    name: 焼肉丼･並
+    sub_items:
+      - 牛焼肉丼 並
+  - pos_code: '9130'
+    name: 焼肉丼･並
+    sub_items:
+      - 牛焼肉丼 並
+  - pos_code: '1131'
+    name: 焼肉丼･大
+    sub_items:
+      - 牛焼肉丼 大
+  - pos_code: '4320'
+    name: 焼肉丼･大
+    sub_items:
+      - 牛焼肉丼 大
+  - pos_code: '9131'
+    name: 焼肉丼･大
+    sub_items:
+      - 牛焼肉丼 大
+  - pos_code: '2038'
+    name: D)麦飯増量無料
+    sub_items:
+      - 麦ご飯増量
+  - pos_code: '2044'
+    name: D)唐揚･並(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢唐揚 並
+      - おろしポン酢
+  - pos_code: '2753'
+    name: D)唐揚･並(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢唐揚 並
+      - おろしポン酢
+  - pos_code: '2045'
+    name: D)唐揚･ｱﾀﾏ(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢唐揚 頭
+      - おろしポン酢
+  - pos_code: '2754'
+    name: D)唐揚･ｱﾀﾏ(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢唐揚 頭
+      - おろしポン酢
+  - pos_code: '2046'
+    name: D)唐揚･大(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢唐揚 大
+      - おろしポン酢
+  - pos_code: '2755'
+    name: D)唐揚･大(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢唐揚 大
+      - おろしポン酢
+  - pos_code: '2047'
+    name: D)唐揚･特(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢唐揚 特
+      - おろしポン酢
+  - pos_code: '2756'
+    name: D)唐揚･特(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢唐揚 特
+      - おろしポン酢
+  - pos_code: '2054'
+    name: D)TP鬼おろしポン酢
+    sub_items:
+      - TPｵﾛｼポン酢
+  - pos_code: '2062'
+    name: D)とろろ
+    sub_items:
+      - とろろ
+  - pos_code: '2086'
+    name: D)牛丼･小(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　小
+      - ねぎラー油
+  - pos_code: '2601'
+    name: D)牛丼･小(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　小
+      - ねぎラー油
+  - pos_code: '2087'
+    name: D)牛丼･並(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　並
+      - ねぎラー油
+  - pos_code: '2602'
+    name: D)牛丼･並(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　並
+      - ねぎラー油
+  - pos_code: '2088'
+    name: D)牛丼･アタマ(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　ｱﾀﾏ大
+      - ねぎラー油
+  - pos_code: '2603'
+    name: D)牛丼･アタマ(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　ｱﾀﾏ大
+      - ねぎラー油
+  - pos_code: '2092'
+    name: D)牛丼･大(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　大
+      - ねぎラー油
+  - pos_code: '2604'
+    name: D)牛丼･大(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　大
+      - ねぎラー油
+  - pos_code: '2094'
+    name: D)牛丼･超特(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　超特盛
+      - ねぎラー油
+  - pos_code: '2606'
+    name: D)牛丼･超特(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　超特盛
+      - ねぎラー油
+  - pos_code: '2140'
+    name: D)TPねぎラー油
+    sub_items:
+      - ねぎラー油
+  - pos_code: '2155'
+    name: D)鰻重
+    sub_items:
+      - 鰻重
+  - pos_code: '2625'
+    name: D)鰻重
+    sub_items:
+      - 鰻重
+  - pos_code: '2197'
+    name: D）から揚丼・並
+    sub_items:
+      - 唐揚げ丼 並
+  - pos_code: '2639'
+    name: D）から揚丼・並
+    sub_items:
+      - 唐揚げ丼 並
+  - pos_code: '2199'
+    name: D）から揚丼・大
+    sub_items:
+      - 唐揚げ丼 大
+  - pos_code: '2641'
+    name: D）から揚丼・大
+    sub_items:
+      - 唐揚げ丼 大
+  - pos_code: '2200'
+    name: D）から揚丼・特
+    sub_items:
+      - 唐揚げ丼 特
+  - pos_code: '2642'
+    name: D）から揚丼・特
+    sub_items:
+      - 唐揚げ丼 特
+  - pos_code: '2223'
+    name: D)ご飯増量
+    sub_items:
+      - ご飯増量
+  - pos_code: '2224'
+    name: D)ＴＰオム玉子
+    sub_items:
+      - TPオム玉子
+  - pos_code: '2236'
+    name: D)黒カレー(牛ｵﾑ)
+    sub_items:
+      - 牛オム黒カレー
+      - オム玉子
+  - pos_code: '2237'
+    name: D)黒カレー(肉ﾀﾞｸｵﾑ)
+    sub_items:
+      - 肉だく牛オム黒カレー
+      - オム玉子
+  - pos_code: '2238'
+    name: D)黒カレー
+    sub_items:
+      - 黒カレー
+  - pos_code: '2239'
+    name: D)黒カレー(牛)
+    sub_items:
+      - 牛黒カレー
+  - pos_code: '2240'
+    name: D)黒カレー(肉ﾀﾞｸ)
+    sub_items:
+      - 肉ﾀﾞｸ牛黒ｶﾚｰ
+  - pos_code: '2241'
+    name: D)黒カレー(チーズ)
+    sub_items:
+      - チーズ黒ｶﾚｰ
+  - pos_code: '2268'
+    name: D)から揚丼･並(ﾀﾙﾀﾙ
+    sub_items:
+      - ﾀﾙﾀﾙ唐揚 並
+      - タルタル
+  - pos_code: '2661'
+    name: D)から揚丼･並(ﾀﾙﾀﾙ
+    sub_items:
+      - ﾀﾙﾀﾙ唐揚 並
+      - タルタル
+  - pos_code: '2269'
+    name: D)から揚丼･ｱﾀﾏ(ﾀﾙﾀﾙ
+    sub_items:
+      - ﾀﾙﾀﾙ唐揚 頭
+      - タルタル
+  - pos_code: '2662'
+    name: D)から揚丼･ｱﾀﾏ(ﾀﾙﾀﾙ
+    sub_items:
+      - ﾀﾙﾀﾙ唐揚 頭
+      - タルタル
+  - pos_code: '2270'
+    name: D)から揚丼･大(ﾀﾙﾀﾙ
+    sub_items:
+      - ﾀﾙﾀﾙ唐揚 大
+      - タルタル
+  - pos_code: '2663'
+    name: D)から揚丼･大(ﾀﾙﾀﾙ
+    sub_items:
+      - ﾀﾙﾀﾙ唐揚 大
+      - タルタル
+  - pos_code: '2271'
+    name: D)から揚丼･特(ﾀﾙﾀﾙ
+    sub_items:
+      - ﾀﾙﾀﾙ唐揚 特
+      - タルタル
+  - pos_code: '2664'
+    name: D)から揚丼･特(ﾀﾙﾀﾙ
+    sub_items:
+      - ﾀﾙﾀﾙ唐揚 特
+      - タルタル
+  - pos_code: '2298'
+    name: 並つゆだく
+    sub_items:
+      - 牛丼並ﾂﾕﾀﾞｸ
+  - pos_code: '2299'
+    name: 並つゆぬき
+    sub_items:
+      - 牛丼並ﾂﾕﾇｷ
+  - pos_code: '2302'
+    name: D)みそ汁
+    sub_items:
+      - みそ汁
+  - pos_code: '2303'
+    name: D)とん汁
+    sub_items:
+      - 豚汁
+  - pos_code: '2305'
+    name: D)あさり汁
+    sub_items:
+      - あさり汁
+  - pos_code: '2306'
+    name: D)ポテトサラダ
+    sub_items:
+      - ポテトサラダ
+  - pos_code: '2307'
+    name: D)生野菜サラダ
+    sub_items:
+      - サラダ
+  - pos_code: '2308'
+    name: D)ねぎ玉子
+    sub_items:
+      - ねぎ
+      - 玉子
+  - pos_code: '2309'
+    name: D)半熟ねぎ玉子
+    sub_items:
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '2310'
+    name: D)玉子
+    sub_items:
+      - 玉子
+  - pos_code: '2311'
+    name: D)半熟玉子
+    sub_items:
+      - 半熟玉子
+  - pos_code: '2312'
+    name: D)チーズ
+    sub_items:
+      - チーズ
+  - pos_code: '2313'
+    name: D)肉だく
+    sub_items:
+      - 肉だく
+  - pos_code: '2314'
+    name: D)TPねぎだく
+    sub_items:
+      - TPねぎだく
+  - pos_code: '2315'
+    name: D)お新香
+    sub_items:
+      - お新香
+  - pos_code: '2316'
+    name: D)キムチ単品
+    sub_items:
+      - キムチ
+  - pos_code: '2317'
+    name: D)単品)ご飯・並
+    sub_items:
+      - ご飯
+  - pos_code: '2668'
+    name: D)単品)ご飯・並
+    sub_items:
+      - ご飯
+  - pos_code: '2318'
+    name: D)単品)ご飯・大
+    sub_items:
+      - ご飯　大
+  - pos_code: '2669'
+    name: D)単品)ご飯・大
+    sub_items:
+      - ご飯　大
+  - pos_code: '2329'
+    name: D)焼肉丼･小
+    sub_items:
+      - 焼肉丼 小
+  - pos_code: '2674'
+    name: D)焼肉丼･小
+    sub_items:
+      - 焼肉丼 小
+  - pos_code: '2331'
+    name: D)焼肉丼･アタマ
+    sub_items:
+      - 焼肉丼 頭
+  - pos_code: '2676'
+    name: D)焼肉丼･アタマ
+    sub_items:
+      - 焼肉丼 頭
+  - pos_code: '2333'
+    name: D)焼肉丼･特
+    sub_items:
+      - 焼肉丼 特
+  - pos_code: '2678'
+    name: D)焼肉丼･特
+    sub_items:
+      - 焼肉丼 特
+  - pos_code: '2334'
+    name: D)焼肉丼･超特
+    sub_items:
+      - 焼肉丼 超特
+  - pos_code: '2679'
+    name: D)焼肉丼･超特
+    sub_items:
+      - 焼肉丼 超特
+  - pos_code: '2371'
+    name: D)牛丼･小(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　小
+      - TP肉味噌
+  - pos_code: '2651'
+    name: D)牛丼･小(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　小
+      - TP肉味噌
+  - pos_code: '2372'
+    name: D)牛丼･並(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　並
+      - TP肉味噌
+  - pos_code: '2652'
+    name: D)牛丼･並(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　並
+      - TP肉味噌
+  - pos_code: '2373'
+    name: D)牛丼･ｱﾀﾏ(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　頭
+      - TP肉味噌
+  - pos_code: '2653'
+    name: D)牛丼･ｱﾀﾏ(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　頭
+      - TP肉味噌
+  - pos_code: '2374'
+    name: D)牛丼･大(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　大
+      - TP肉味噌
+  - pos_code: '2654'
+    name: D)牛丼･大(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　大
+      - TP肉味噌
+  - pos_code: '2376'
+    name: D)牛丼･超特(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　超特盛
+      - TP肉味噌
+  - pos_code: '2656'
+    name: D)牛丼･超特(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　超特盛
+      - TP肉味噌
+  - pos_code: '2377'
+    name: D)TP肉味噌ねぎ
+    sub_items:
+      - TP肉味噌
+  - pos_code: '2393'
+    name: D)豚丼･小(ﾎﾟﾝ酢)
+    sub_items:
+      - 鬼おろしﾎﾟﾝ酢豚丼小盛
+      - おろしポン酢
+  - pos_code: '2761'
+    name: D)豚丼･小(ﾎﾟﾝ酢)
+    sub_items:
+      - 鬼おろしﾎﾟﾝ酢豚丼小盛
+      - おろしポン酢
+  - pos_code: '2394'
+    name: D)豚丼･並(ﾎﾟﾝ酢)
+    sub_items:
+      - 鬼おろしﾎﾟﾝ酢豚丼並盛
+      - おろしポン酢
+  - pos_code: '2762'
+    name: D)豚丼･並(ﾎﾟﾝ酢)
+    sub_items:
+      - 鬼おろしﾎﾟﾝ酢豚丼並盛
+      - おろしポン酢
+  - pos_code: '2395'
+    name: D)豚丼･ｱﾀﾏ(ﾎﾟﾝ酢)
+    sub_items:
+      - 鬼おろしﾎﾟﾝ酢豚丼 頭
+      - おろしポン酢
+  - pos_code: '2763'
+    name: D)豚丼･ｱﾀﾏ(ﾎﾟﾝ酢)
+    sub_items:
+      - 鬼おろしﾎﾟﾝ酢豚丼 頭
+      - おろしポン酢
+  - pos_code: '2396'
+    name: D)豚丼･大(ﾎﾟﾝ酢)
+    sub_items:
+      - 鬼おろしﾎﾟﾝ酢豚丼大盛
+      - おろしポン酢
+  - pos_code: '2764'
+    name: D)豚丼･大(ﾎﾟﾝ酢)
+    sub_items:
+      - 鬼おろしﾎﾟﾝ酢豚丼大盛
+      - おろしポン酢
+  - pos_code: '2397'
+    name: D)豚丼･特(ﾎﾟﾝ酢)
+    sub_items:
+      - 鬼おろしﾎﾟﾝ酢豚丼特盛
+      - おろしポン酢
+  - pos_code: '2765'
+    name: D)豚丼･特(ﾎﾟﾝ酢)
+    sub_items:
+      - 鬼おろしﾎﾟﾝ酢豚丼特盛
+      - おろしポン酢
+  - pos_code: '2398'
+    name: D)豚丼･超特(ﾎﾟﾝ酢)
+    sub_items:
+      - 鬼おろしﾎﾟﾝ酢豚丼超特盛
+      - おろしポン酢
+  - pos_code: '2766'
+    name: D)豚丼･超特(ﾎﾟﾝ酢)
+    sub_items:
+      - 鬼おろしﾎﾟﾝ酢豚丼超特盛
+      - おろしポン酢
+  - pos_code: '2425'
+    name: D)牛丼･小(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 小
+      - 明太高菜マヨ
+  - pos_code: '2785'
+    name: D)牛丼･小(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 小
+      - 明太高菜マヨ
+  - pos_code: '2426'
+    name: D)牛丼･並(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 並
+      - 明太高菜マヨ
+  - pos_code: '2786'
+    name: D)牛丼･並(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 並
+      - 明太高菜マヨ
+  - pos_code: '2427'
+    name: D)牛丼･ｱﾀﾏ(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 頭
+      - 明太高菜マヨ
+  - pos_code: '2787'
+    name: D)牛丼･ｱﾀﾏ(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 頭
+      - 明太高菜マヨ
+  - pos_code: '2428'
+    name: D)牛丼･大(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 大
+      - 明太高菜マヨ
+  - pos_code: '2788'
+    name: D)牛丼･大(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 大
+      - 明太高菜マヨ
+  - pos_code: '2429'
+    name: D)牛丼･特(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 特
+      - 明太高菜マヨ
+  - pos_code: '2789'
+    name: D)牛丼･特(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 特
+      - 明太高菜マヨ
+  - pos_code: '2430'
+    name: D)牛丼･超特(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 超特
+      - 明太高菜マヨ
+  - pos_code: '2790'
+    name: D)牛丼･超特(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 超特
+      - 明太高菜マヨ
+  - pos_code: '2431'
+    name: D)豚丼･小(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 小
+      - 明太高菜マヨ
+  - pos_code: '2791'
+    name: D)豚丼･小(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 小
+      - 明太高菜マヨ
+  - pos_code: '2432'
+    name: D)豚丼･並(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 並
+      - 明太高菜マヨ
+  - pos_code: '2792'
+    name: D)豚丼･並(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 並
+      - 明太高菜マヨ
+  - pos_code: '2433'
+    name: D)豚丼･ｱﾀﾏ(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 頭
+      - 明太高菜マヨ
+  - pos_code: '2793'
+    name: D)豚丼･ｱﾀﾏ(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 頭
+      - 明太高菜マヨ
+  - pos_code: '2434'
+    name: D)豚丼･大(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 大
+      - 明太高菜マヨ
+  - pos_code: '2794'
+    name: D)豚丼･大(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 大
+      - 明太高菜マヨ
+  - pos_code: '2435'
+    name: D)豚丼･特(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 特
+      - 明太高菜マヨ
+  - pos_code: '2795'
+    name: D)豚丼･特(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 特
+      - 明太高菜マヨ
+  - pos_code: '2436'
+    name: D)豚丼･超特(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 超特
+      - 明太高菜マヨ
+  - pos_code: '2796'
+    name: D)豚丼･超特(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ豚丼 超特
+      - 明太高菜マヨ
+  - pos_code: '2437'
+    name: D)唐揚･並(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜ﾏﾖ唐揚丼 並
+      - 明太高菜マヨ
+  - pos_code: '2797'
+    name: D)唐揚･並(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜ﾏﾖ唐揚丼 並
+      - 明太高菜マヨ
+  - pos_code: '2438'
+    name: D)唐揚･ｱﾀﾏ(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜ﾏﾖ唐揚丼 頭
+      - 明太高菜マヨ
+  - pos_code: '2798'
+    name: D)唐揚･ｱﾀﾏ(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜ﾏﾖ唐揚丼 頭
+      - 明太高菜マヨ
+  - pos_code: '2439'
+    name: D)唐揚･大(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜ﾏﾖ唐揚丼 大
+      - 明太高菜マヨ
+  - pos_code: '2799'
+    name: D)唐揚･大(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜ﾏﾖ唐揚丼 大
+      - 明太高菜マヨ
+  - pos_code: '2440'
+    name: D)唐揚･特(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜ﾏﾖ唐揚丼 特
+      - 明太高菜マヨ
+  - pos_code: '2800'
+    name: D)唐揚･特(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜ﾏﾖ唐揚丼 特
+      - 明太高菜マヨ
+  - pos_code: '2444'
+    name: D)明太高菜マヨ
+    sub_items:
+      - 明太高菜
+      - マヨソース
+  - pos_code: '2451'
+    name: D)そば･小(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 小
+      - 油ｿﾊﾞ(酢･ﾗｰ
+  - pos_code: '2452'
+    name: D)そば･並(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 並
+      - 油ｿﾊﾞ(酢･ﾗｰ
+  - pos_code: '2453'
+    name: D)そば･ｱﾀﾏ(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 アタマ
+      - 油ｿﾊﾞ(酢･ﾗｰ
+  - pos_code: '2454'
+    name: D)そば･大(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 大
+      - 油ｿﾊﾞ(酢･ﾗｰ
+  - pos_code: '2455'
+    name: D)そば･特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 特
+      - 油ｿﾊﾞ(酢･ﾗｰ
+  - pos_code: '2456'
+    name: D)そば･超特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 超特
+      - 油ｿﾊﾞ(酢･ﾗｰ
+  - pos_code: '2457'
+    name: D)ﾐﾆそば･小(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 小
+      - ﾐﾆｿﾊﾞ(酢･ﾗｰ
+  - pos_code: '2458'
+    name: D)ﾐﾆそば･並(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 並
+      - ﾐﾆｿﾊﾞ(酢･ﾗｰ
+  - pos_code: '2459'
+    name: D)ﾐﾆそば･ｱﾀﾏ(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 アタマ
+      - ﾐﾆｿﾊﾞ(酢･ﾗｰ
+  - pos_code: '2460'
+    name: D)ﾐﾆそば･大(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 大
+      - ﾐﾆｿﾊﾞ(酢･ﾗｰ
+  - pos_code: '2461'
+    name: D)ﾐﾆそば･特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 特
+      - ﾐﾆｿﾊﾞ(酢･ﾗｰ
+  - pos_code: '2462'
+    name: D)ﾐﾆそば･超特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 超特
+      - ﾐﾆｿﾊﾞ(酢･ﾗｰ
+  - pos_code: '2554'
+    name: D)そば(酢･ﾗｰ油)
+    sub_items:
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '2555'
+    name: D)ﾐﾆそば(酢･ﾗｰ油)
+    sub_items:
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '2556'
+    name: D)変更豚汁
+    sub_items:
+      - ※変更豚汁
+  - pos_code: '2001'
+    name: D)牛丼・小
+    sub_items:
+      - 牛丼  小
+  - pos_code: '2577'
+    name: D)牛丼・小
+    sub_items:
+      - 牛丼  小
+  - pos_code: '2002'
+    name: D)牛丼･並
+    sub_items:
+      - 牛丼  並
+  - pos_code: '2578'
+    name: D)牛丼･並
+    sub_items:
+      - 牛丼  並
+  - pos_code: '2004'
+    name: D)牛丼・大
+    sub_items:
+      - 牛丼  大
+  - pos_code: '2580'
+    name: D)牛丼・大
+    sub_items:
+      - 牛丼  大
+  - pos_code: '2005'
+    name: D)牛丼・特
+    sub_items:
+      - 牛丼  特
+  - pos_code: '2581'
+    name: D)牛丼・特
+    sub_items:
+      - 牛丼  特
+  - pos_code: '2010'
+    name: D)牛丼･小(ねぎ半熟
+    sub_items:
+      - 牛丼　小
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '2583'
+    name: D)牛丼･小(ねぎ半熟
+    sub_items:
+      - 牛丼　小
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '2011'
+    name: D)牛丼･並(ねぎ半熟
+    sub_items:
+      - 牛丼　並
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '2584'
+    name: D)牛丼･並(ねぎ半熟
+    sub_items:
+      - 牛丼　並
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '2072'
+    name: D)牛丼･小(チーズ)
+    sub_items:
+      - 牛丼　小
+      - チーズ
+  - pos_code: '2589'
+    name: D)牛丼･小(チーズ)
+    sub_items:
+      - 牛丼　小
+      - チーズ
+  - pos_code: '2073'
+    name: D)牛丼･並(チーズ)
+    sub_items:
+      - 牛丼　並
+      - チーズ
+  - pos_code: '2590'
+    name: D)牛丼･並(チーズ)
+    sub_items:
+      - 牛丼　並
+      - チーズ
+  - pos_code: '2074'
+    name: D)牛丼･ｱﾀﾏ(チーズ)
+    sub_items:
+      - 牛丼　ｱﾀﾏ大
+      - チーズ
+  - pos_code: '2591'
+    name: D)牛丼･ｱﾀﾏ(チーズ)
+    sub_items:
+      - 牛丼　ｱﾀﾏ大
+      - チーズ
+  - pos_code: '2075'
+    name: D)牛丼･大(チーズ)
+    sub_items:
+      - 牛丼　大
+      - チーズ
+  - pos_code: '2592'
+    name: D)牛丼･大(チーズ)
+    sub_items:
+      - 牛丼　大
+      - チーズ
+  - pos_code: '2076'
+    name: D)牛丼･特(チーズ)
+    sub_items:
+      - 牛丼　特
+      - チーズ
+  - pos_code: '2593'
+    name: D)牛丼･特(チーズ)
+    sub_items:
+      - 牛丼　特
+      - チーズ
+  - pos_code: '2077'
+    name: D)牛丼･超特(チーズ)
+    sub_items:
+      - 牛丼　超特盛
+      - チーズ
+  - pos_code: '2594'
+    name: D)牛丼･超特(チーズ)
+    sub_items:
+      - 牛丼　超特盛
+      - チーズ
+  - pos_code: '2080'
+    name: D)牛丼･小(キムチ)
+    sub_items:
+      - 牛丼　小
+      - キムチ
+  - pos_code: '2595'
+    name: D)牛丼･小(キムチ)
+    sub_items:
+      - 牛丼　小
+      - キムチ
+  - pos_code: '2081'
+    name: D)牛丼･並(キムチ)
+    sub_items:
+      - 牛丼　並
+      - キムチ
+  - pos_code: '2596'
+    name: D)牛丼･並(キムチ)
+    sub_items:
+      - 牛丼　並
+      - キムチ
+  - pos_code: '2082'
+    name: D)牛丼･ｱﾀﾏ(キムチ)
+    sub_items:
+      - 牛丼　ｱﾀﾏ大
+      - キムチ
+  - pos_code: '2597'
+    name: D)牛丼･ｱﾀﾏ(キムチ)
+    sub_items:
+      - 牛丼　ｱﾀﾏ大
+      - キムチ
+  - pos_code: '2083'
+    name: D)牛丼･大(キムチ)
+    sub_items:
+      - 牛丼　大
+      - キムチ
+  - pos_code: '2598'
+    name: D)牛丼･大(キムチ)
+    sub_items:
+      - 牛丼　大
+      - キムチ
+  - pos_code: '2084'
+    name: D)牛丼･特(キムチ)
+    sub_items:
+      - 牛丼　特
+      - キムチ
+  - pos_code: '2599'
+    name: D)牛丼･特(キムチ)
+    sub_items:
+      - 牛丼　特
+      - キムチ
+  - pos_code: '2085'
+    name: D)牛丼･超特(キムチ)
+    sub_items:
+      - 牛丼　超特盛
+      - キムチ
+  - pos_code: '2600'
+    name: D)牛丼･超特(キムチ)
+    sub_items:
+      - 牛丼　超特盛
+      - キムチ
+  - pos_code: '2126'
+    name: D)豚丼･小
+    sub_items:
+      - 豚丼 小盛
+  - pos_code: '2616'
+    name: D)豚丼･小
+    sub_items:
+      - 豚丼 小盛
+  - pos_code: '2127'
+    name: D)豚丼･並
+    sub_items:
+      - 豚丼 並盛
+  - pos_code: '2617'
+    name: D)豚丼･並
+    sub_items:
+      - 豚丼 並盛
+  - pos_code: '2128'
+    name: D)豚丼･アタマ
+    sub_items:
+      - 豚丼 ｱﾀﾏ大盛
+  - pos_code: '2618'
+    name: D)豚丼･アタマ
+    sub_items:
+      - 豚丼 ｱﾀﾏ大盛
+  - pos_code: '2129'
+    name: D)豚丼･大
+    sub_items:
+      - 豚丼 大盛
+  - pos_code: '2619'
+    name: D)豚丼･大
+    sub_items:
+      - 豚丼 大盛
+  - pos_code: '2130'
+    name: D)豚丼･特
+    sub_items:
+      - 豚丼 特盛
+  - pos_code: '2620'
+    name: D)豚丼･特
+    sub_items:
+      - 豚丼 特盛
+  - pos_code: '2131'
+    name: D)豚丼･超特
+    sub_items:
+      - 豚丼 超特盛
+  - pos_code: '2621'
+    name: D)豚丼･超特
+    sub_items:
+      - 豚丼 超特盛
+  - pos_code: '2156'
+    name: D)鰻重･2枚盛
+    sub_items:
+      - 鰻重･２枚盛
+  - pos_code: '2626'
+    name: D)鰻重･2枚盛
+    sub_items:
+      - 鰻重･２枚盛
+  - pos_code: '2157'
+    name: D)鰻サラ
+    sub_items:
+      - 鰻皿
+  - pos_code: '2627'
+    name: D)鰻サラ
+    sub_items:
+      - 鰻皿
+  - pos_code: '2158'
+    name: D)鰻さら･2枚盛
+    sub_items:
+      - 鰻皿･２枚盛
+  - pos_code: '2628'
+    name: D)鰻さら･2枚盛
+    sub_items:
+      - 鰻皿･２枚盛
+  - pos_code: '2159'
+    name: D)鰻さら･3枚盛
+    sub_items:
+      - 鰻皿･３枚盛
+  - pos_code: '2629'
+    name: D)鰻さら･3枚盛
+    sub_items:
+      - 鰻皿･３枚盛
+  - pos_code: '2198'
+    name: D)から揚丼･アタマ
+    sub_items:
+      - 唐揚げ丼 頭
+  - pos_code: '2640'
+    name: D)から揚丼･アタマ
+    sub_items:
+      - 唐揚げ丼 頭
+  - pos_code: '2665'
+    name: D）から揚げ３個
+    sub_items:
+      - 唐揚げ３個
+  - pos_code: '2666'
+    name: D）から揚げ６個
+    sub_items:
+      - 唐揚げ６個
+  - pos_code: '2667'
+    name: D）から揚げ９個
+    sub_items:
+      - 唐揚げ９個
+  - pos_code: '2948'
+    name: D)変更半熟
+    sub_items:
+      - 変更半熟玉子
+  - pos_code: '2949'
+    name: 少なめ
+    sub_items:
+      - ご飯少なめ
+  - pos_code: '4036'
+    name: 牛丼油そばセット
+    sub_items:
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4069'
+    name: 牛丼油そばセット
+    sub_items:
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4039'
+    name: 牛丼ミニ油そばセット
+    sub_items:
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '4070'
+    name: 牛丼ミニ油そばセット
+    sub_items:
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '4042'
+    name: 牛丼・油そば・ｷﾑﾁｾｯﾄ
+    sub_items:
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4074'
+    name: 牛丼・油そば・ｷﾑﾁｾｯﾄ
+    sub_items:
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4077'
+    name: 牛丼・油そば・ｷﾑﾁｾｯﾄ
+    sub_items:
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4044'
+    name: 牛丼・油そば・ﾈｷﾞﾗｰ油S
+    sub_items:
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4076'
+    name: 牛丼・油そば・ﾈｷﾞﾗｰ油S
+    sub_items:
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4078'
+    name: 牛丼・油そば・ﾈｷﾞﾗｰ油S
+    sub_items:
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4085'
+    name: 牛丼汁なし担々麺ｾｯﾄ
+    sub_items:
+      - 汁なし担々麺
+  - pos_code: '4095'
+    name: 牛丼汁なし担々麺ｾｯﾄ
+    sub_items:
+      - 汁なし担々麺
+  - pos_code: '4086'
+    name: 牛丼ﾐﾆ汁なし担々麺ｾｯﾄ
+    sub_items:
+      - ミニ汁なし担々麺
+  - pos_code: '4096'
+    name: 牛丼ﾐﾆ汁なし担々麺ｾｯﾄ
+    sub_items:
+      - ミニ汁なし担々麺
+  - pos_code: '5149'
+    name: 牛丼 並
+    sub_items:
+      - 牛丼　並
+  - pos_code: '4137'
+    name: 納豆
+    sub_items:
+      - 納豆
+  - pos_code: '4139'
+    name: タコライス並盛
+    sub_items:
+      - ﾀｺﾗｲｽ･並盛
+  - pos_code: '4140'
+    name: ビフタコ
+    sub_items:
+      - ビフタコ
+  - pos_code: '4806'
+    name: ご飯大盛
+    sub_items:
+      - ご飯大盛
+  - pos_code: '4338'
+    name: から揚げ１個
+    sub_items:
+      - 唐揚げ
+  - pos_code: '4339'
+    name: から揚げ１個
+    sub_items:
+      - 唐揚げ
+  - pos_code: '4110'
+    name: 牛丼サラダみそ汁ｾｯﾄ
+    sub_items:
+      - サラダ
+      - みそ汁
+  - pos_code: '4654'
+    name: 牛丼サラダみそ汁ｾｯﾄ
+    sub_items:
+      - サラダ
+      - みそ汁
+  - pos_code: '4111'
+    name: 牛丼お新香みそ汁ｾｯﾄ
+    sub_items:
+      - お新香
+      - みそ汁
+  - pos_code: '4655'
+    name: 牛丼お新香みそ汁ｾｯﾄ
+    sub_items:
+      - お新香
+      - みそ汁
+  - pos_code: '4112'
+    name: 牛丼キムチみそ汁ｾｯﾄ
+    sub_items:
+      - キムチ
+      - みそ汁
+  - pos_code: '4657'
+    name: 牛丼唐揚みそ汁ｾｯﾄ
+    sub_items:
+      - から揚げ
+      - みそ汁
+  - pos_code: '4113'
+    name: 牛丼ｻﾗﾀﾞとん汁ｾｯﾄ
+    sub_items:
+      - サラダ
+      - 豚汁
+  - pos_code: '4658'
+    name: 牛丼ｻﾗﾀﾞとん汁ｾｯﾄ
+    sub_items:
+      - サラダ
+      - 豚汁
+  - pos_code: '4114'
+    name: 牛丼お新香とん汁ｾｯﾄ
+    sub_items:
+      - お新香
+      - 豚汁
+  - pos_code: '4659'
+    name: 牛丼お新香とん汁ｾｯﾄ
+    sub_items:
+      - お新香
+      - 豚汁
+  - pos_code: '4115'
+    name: 牛丼ｷﾑﾁとん汁ｾｯﾄ
+    sub_items:
+      - キムチ
+      - 豚汁
+  - pos_code: '4692'
+    name: 牛丼唐揚とん汁ｾｯﾄ
+    sub_items:
+      - から揚げ
+      - 豚汁
+  - pos_code: '1257'
+    name: とん汁
+    sub_items:
+      - 豚汁
+  - pos_code: '4757'
+    name: とん汁
+    sub_items:
+      - 豚汁
+  - pos_code: '9257'
+    name: とん汁
+    sub_items:
+      - 豚汁
+  - pos_code: '4960'
+    name: ジンギスカン定食
+    sub_items:
+      - ｼﾞﾝｷﾞｽｶﾝ定食
+      - ご飯
+      - たれ
+  - pos_code: '4979'
+    name: 黒毛和牛重
+    sub_items:
+      - 黒毛和牛重
+  - pos_code: '5131'
+    name: '*ｻﾗﾀﾞ抜き'
+    sub_items:
+      - サラダ抜き
+  - pos_code: '5134'
+    name: 玉子(持帰り)
+    sub_items:
+      - 玉子
+  - pos_code: '5998'
+    name: 玉子(持帰り)
+    sub_items:
+      - 玉子
+  - pos_code: '5135'
+    name: 半熟玉子(持帰り)
+    sub_items:
+      - 半熟玉子
+  - pos_code: '5197'
+    name: お新香(持帰り)
+    sub_items:
+      - お新香
+  - pos_code: '5201'
+    name: ねぎラー油(持帰り)
+    sub_items:
+      - ねぎラー油
+  - pos_code: '5203'
+    name: TPオム玉子(持帰り)
+    sub_items:
+      - TPオム玉子
+  - pos_code: '5208'
+    name: 麺
+    sub_items:
+      - 麺
+  - pos_code: '5209'
+    name: 麦ご飯
+    sub_items:
+      - 麦ごはん
+  - pos_code: '4469'
+    name: 小盛
+    sub_items:
+      - 牛丼　小
+  - pos_code: '4583'
+    name: 小盛
+    sub_items:
+      - 牛丼　小
+  - pos_code: '9436'
+    name: 小盛
+    sub_items:
+      - 牛丼　小
+  - pos_code: '9442'
+    name: ☆)ミニサラダ
+    sub_items:
+      - ミニサラダ
+  - pos_code: '9443'
+    name: ☆)みそ汁
+    sub_items:
+      - みそ汁
+  - pos_code: '9444'
+    name: ☆)とん汁
+    sub_items:
+      - 豚汁
+  - pos_code: '9445'
+    name: ☆)あさり汁
+    sub_items:
+      - あさり汁
+  - pos_code: '9956'
+    name: ご飯軽め
+    sub_items:
+      - ご飯軽め
+  - pos_code: '9960'
+    name: ネギぬき
+    sub_items:
+      - ねぎぬき
+  - pos_code: '1227'
+    name: ご飯増量
+    sub_items:
+      - ご飯増量
+  - pos_code: '4520'
+    name: ご飯増量
+    sub_items:
+      - ご飯増量
+  - pos_code: '9227'
+    name: ご飯増量
+    sub_items:
+      - ご飯増量
+  - pos_code: '1748'
+    name: チーズ
+    sub_items:
+      - チーズ
+  - pos_code: '4203'
+    name: チーズ
+    sub_items:
+      - チーズ
+  - pos_code: '9748'
+    name: チーズ
+    sub_items:
+      - チーズ
+  - pos_code: '2093'
+    name: D)牛丼･特(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　特
+      - ねぎラー油
+  - pos_code: '2605'
+    name: D)牛丼･特(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　特
+      - ねぎラー油
+  - pos_code: '2375'
+    name: D)牛丼･特(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　特
+      - TP肉味噌
+  - pos_code: '2655'
+    name: D)牛丼･特(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　特
+      - TP肉味噌
+  - pos_code: '4620'
+    name: 鍋膳･牛すき２倍
+    sub_items:
+      - 牛すき鍋膳 肉２倍
+      - 玉子
+  - pos_code: '1052'
+    name: 肉豆腐丼･並
+    sub_items:
+      - 肉豆腐丼並盛
+  - pos_code: '4370'
+    name: 肉豆腐丼･並
+    sub_items:
+      - 肉豆腐丼並盛
+  - pos_code: '9052'
+    name: 肉豆腐丼･並
+    sub_items:
+      - 肉豆腐丼並盛
+  - pos_code: '1053'
+    name: 肉豆腐丼･大
+    sub_items:
+      - 肉豆腐丼大盛
+  - pos_code: '4371'
+    name: 肉豆腐丼･大
+    sub_items:
+      - 肉豆腐丼大盛
+  - pos_code: '9053'
+    name: 肉豆腐丼･大
+    sub_items:
+      - 肉豆腐丼大盛
+  - pos_code: '1206'
+    name: ミニ牛丼S(ｵﾓﾁｬ
+    sub_items:
+      - ﾐﾆ牛丼ｾｯﾄ
+      - ﾐﾆ牛丼ｾｯﾄ
+  - pos_code: '4172'
+    name: ミニ牛丼S(ｵﾓﾁｬ
+    sub_items:
+      - ﾐﾆ牛丼ｾｯﾄ
+      - ﾐﾆ牛丼ｾｯﾄ
+  - pos_code: '9206'
+    name: ミニ牛丼S(ｵﾓﾁｬ
+    sub_items:
+      - ﾐﾆ牛丼ｾｯﾄ
+      - ﾐﾆ牛丼ｾｯﾄ
+  - pos_code: '1207'
+    name: ミニカレーS(ｵﾓﾁｬ
+    sub_items:
+      - ﾐﾆカレーｾｯﾄ
+      - ﾐﾆカレーｾｯﾄ
+  - pos_code: '4173'
+    name: ミニカレーS(ｵﾓﾁｬ
+    sub_items:
+      - ﾐﾆカレーｾｯﾄ
+      - ﾐﾆカレーｾｯﾄ
+  - pos_code: '9207'
+    name: ミニカレーS(ｵﾓﾁｬ
+    sub_items:
+      - ﾐﾆカレーｾｯﾄ
+      - ﾐﾆカレーｾｯﾄ
+  - pos_code: '1457'
+    name: 単)牛すき
+    sub_items:
+      - 単)牛すき
+      - 玉子
+  - pos_code: '4608'
+    name: 単)牛すき
+    sub_items:
+      - 単)牛すき
+      - 玉子
+  - pos_code: '9457'
+    name: 単)牛すき
+    sub_items:
+      - 単)牛すき
+      - 玉子
+  - pos_code: '2145'
+    name: D)単)牛すき
+    sub_items:
+      - 単)牛すき
+      - 玉子
+  - pos_code: '2152'
+    name: D)肉２倍盛
+    sub_items:
+      - 肉2倍盛
+  - pos_code: '2153'
+    name: D)肉豆腐丼･並
+    sub_items:
+      - 肉豆腐丼並盛
+  - pos_code: '2657'
+    name: D)肉豆腐丼･並
+    sub_items:
+      - 肉豆腐丼並盛
+  - pos_code: '2154'
+    name: D)肉豆腐丼･大
+    sub_items:
+      - 肉豆腐丼大盛
+  - pos_code: '2658'
+    name: D)肉豆腐丼･大
+    sub_items:
+      - 肉豆腐丼大盛
+  - pos_code: '2231'
+    name: D)豚角煮定食
+    sub_items:
+      - 豚角煮定食
+      - ご飯
+  - pos_code: '2232'
+    name: D)豚角煮定食(牛小鉢)
+    sub_items:
+      - 豚角煮定食
+      - ご飯
+      - 牛小鉢
+  - pos_code: '4272'
+    name: ｵﾑ･牛黒ｶﾚｰ(肉ﾀﾞｸ)
+    sub_items:
+      - 肉だく牛オム黒カレー
+      - オム玉子
+  - pos_code: '4289'
+    name: オム･黒ｶﾚｰ
+    sub_items:
+      - オム黒カレー
+      - オム玉子
+  - pos_code: '4582'
+    name: 牛おろし丼
+    sub_items:
+      - 牛おろし丼
+      - たれ
+  - pos_code: '4231'
+    name: ★肉２倍盛
+    sub_items:
+      - 肉２倍盛
+  - pos_code: '1687'
+    name: 牛ハヤシ(肉ﾀﾞｸ)
+    sub_items:
+      - 肉だく牛ハヤシライス
+  - pos_code: '4918'
+    name: 牛ハヤシ(肉ﾀﾞｸ)
+    sub_items:
+      - 肉だく牛ハヤシライス
+  - pos_code: '9687'
+    name: 牛ハヤシ(肉ﾀﾞｸ)
+    sub_items:
+      - 肉だく牛ハヤシライス
+  - pos_code: '1515'
+    name: タコ(旨から)
+    sub_items:
+      - ﾀｺﾗｲｽ･旨辛
+      - サルサ
+  - pos_code: '9515'
+    name: タコ(旨から)
+    sub_items:
+      - ﾀｺﾗｲｽ･旨辛
+      - サルサ
+  - pos_code: '1516'
+    name: タコ(あま旨)
+    sub_items:
+      - ﾀｺﾗｲｽ･甘旨
+      - トマト
+  - pos_code: '9516'
+    name: タコ(あま旨)
+    sub_items:
+      - ﾀｺﾗｲｽ･甘旨
+      - トマト
+  - pos_code: '1522'
+    name: 別 旨辛ｻﾙｻ
+    sub_items:
+      - 旨辛サルサ
+  - pos_code: '9522'
+    name: 別 旨辛ｻﾙｻ
+    sub_items:
+      - 旨辛サルサ
+  - pos_code: '1523'
+    name: 別 甘旨ﾄﾏﾄ
+    sub_items:
+      - 甘旨トマト
+  - pos_code: '9523'
+    name: 別 甘旨ﾄﾏﾄ
+    sub_items:
+      - 甘旨トマト
+  - pos_code: '1526'
+    name: ﾋﾞﾌﾀｺ(旨から)
+    sub_items:
+      - ビフタコｻﾙｻ
+  - pos_code: '9526'
+    name: ﾋﾞﾌﾀｺ(旨から)
+    sub_items:
+      - ビフタコｻﾙｻ
+  - pos_code: '1527'
+    name: ﾋﾞﾌﾀｺ(あま旨)
+    sub_items:
+      - ビフタコﾄﾏﾄ
+  - pos_code: '9527'
+    name: ﾋﾞﾌﾀｺ(あま旨)
+    sub_items:
+      - ビフタコﾄﾏﾄ
+  - pos_code: '4295'
+    name: そば･並(肉ﾐｿ)(酢･ﾗｰ
+    sub_items:
+      - 肉味噌牛丼並
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4296'
+    name: そば･ｱﾀﾏ(肉ﾐｿ)(酢･ﾗｰ
+    sub_items:
+      - 肉味噌牛丼アタマ
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4297'
+    name: そば･大(肉ﾐｿ)(酢･ﾗｰ
+    sub_items:
+      - 肉味噌牛丼大
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4298'
+    name: そば･特(肉ﾐｿ)(酢･ﾗｰ
+    sub_items:
+      - 肉味噌牛丼特
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4299'
+    name: そば･超特(肉ﾐｿ)(酢･ﾗｰ
+    sub_items:
+      - 肉味噌牛丼超特
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4300'
+    name: そば･小(肉ﾐｿ)(酢･ﾗｰ
+    sub_items:
+      - 肉味噌牛丼小
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4343'
+    name: そば･並(ｷﾑﾁ)(酢･ﾗｰ
+    sub_items:
+      - キムチ牛丼並
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4344'
+    name: そば･ｱﾀﾏ(ｷﾑﾁ)(酢･ﾗｰ
+    sub_items:
+      - ｷﾑﾁ牛丼ｱﾀﾏ
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4345'
+    name: そば･大(ｷﾑﾁ)(酢･ﾗｰ
+    sub_items:
+      - キムチ牛丼大
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4346'
+    name: そば･特(ｷﾑﾁ)(酢･ﾗｰ
+    sub_items:
+      - キムチ牛丼特
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4347'
+    name: そば･超特(ｷﾑﾁ)(酢･ﾗｰ
+    sub_items:
+      - ｷﾑﾁ牛丼超特
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4348'
+    name: そば･小(ｷﾑﾁ)(酢･ﾗｰ
+    sub_items:
+      - キムチ牛丼小
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4349'
+    name: そば･並(ﾈｷﾞﾗｰ)(酢･ﾗｰ
+    sub_items:
+      - ﾈｷﾞﾗｰ油牛丼並
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4350'
+    name: そば･ｱﾀﾏ(ﾈｷﾞﾗｰ)(酢･ﾗｰ
+    sub_items:
+      - ネギラー油牛丼アタマ
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4351'
+    name: そば･大(ﾈｷﾞﾗｰ)(酢･ﾗｰ
+    sub_items:
+      - ﾈｷﾞﾗｰ油牛丼大
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4352'
+    name: そば･特(ﾈｷﾞﾗｰ)(酢･ﾗｰ
+    sub_items:
+      - ﾈｷﾞﾗｰ油牛丼特
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4353'
+    name: そば･超特(ﾈｷﾞﾗｰ)(酢･ﾗｰ
+    sub_items:
+      - ネギラー油牛丼超特
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4354'
+    name: そば･小(ﾈｷﾞﾗｰ)(酢･ﾗｰ
+    sub_items:
+      - ﾈｷﾞﾗｰ油牛丼小
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4656'
+    name: 牛丼(ｷﾑﾁ)みそ汁ｾｯﾄ
+    sub_items:
+      - キムチ
+      - みそ汁
+  - pos_code: '4660'
+    name: 牛丼(ｷﾑﾁ)とん汁ｾｯﾄ
+    sub_items:
+      - キムチ
+      - 豚汁
+  - pos_code: '4888'
+    name: CP鍋膳･牛すき
+    sub_items:
+      - 牛すき鍋膳
+      - 玉子
+  - pos_code: '4889'
+    name: CP鍋膳･牛すき2倍
+    sub_items:
+      - 牛すき鍋膳 肉２倍
+      - 玉子
+  - pos_code: '4890'
+    name: CP単)牛すき
+    sub_items:
+      - 単)牛すき
+      - 玉子
+  - pos_code: '4891'
+    name: CP鍋FP3食
+    sub_items:
+      - 牛鍋ＦＰ３食
+  - pos_code: '4892'
+    name: CP鍋FP4食
+    sub_items:
+      - 牛鍋ＦＰ４食
+  - pos_code: '1001'
+    name: 牛丼･並
+    sub_items:
+      - 牛丼　並
+  - pos_code: '4119'
+    name: 牛丼･並
+    sub_items:
+      - 牛丼　並
+  - pos_code: '4132'
+    name: 牛丼･並
+    sub_items:
+      - 牛丼　並
+  - pos_code: '9001'
+    name: 牛丼･並
+    sub_items:
+      - 牛丼　並
+  - pos_code: '1005'
+    name: 牛丼･大
+    sub_items:
+      - 牛丼　大
+  - pos_code: '4121'
+    name: 牛丼･大
+    sub_items:
+      - 牛丼　大
+  - pos_code: '4134'
+    name: 牛丼･大
+    sub_items:
+      - 牛丼　大
+  - pos_code: '9005'
+    name: 牛丼･大
+    sub_items:
+      - 牛丼　大
+  - pos_code: '1009'
+    name: 牛丼･特
+    sub_items:
+      - 牛丼　特
+  - pos_code: '4122'
+    name: 牛丼･特
+    sub_items:
+      - 牛丼　特
+  - pos_code: '4135'
+    name: 牛丼･特
+    sub_items:
+      - 牛丼　特
+  - pos_code: '9009'
+    name: 牛丼･特
+    sub_items:
+      - 牛丼　特
+  - pos_code: '1459'
+    name: 肉２倍盛
+    sub_items:
+      - 肉2倍盛
+  - pos_code: '4621'
+    name: 肉２倍盛
+    sub_items:
+      - 肉2倍盛
+  - pos_code: '9459'
+    name: 肉２倍盛
+    sub_items:
+      - 肉2倍盛
+  - pos_code: '4922'
+    name: そば･並+肉ﾐｿ(酢･ﾗｰ)
+    sub_items:
+      - 牛丼　並
+      - 肉味噌ねぎ
+  - pos_code: '4923'
+    name: そば･ｱﾀﾏ+肉ﾐｿ(酢･ﾗｰ)
+    sub_items:
+      - 牛丼　アタマ
+      - 肉味噌ねぎ
+  - pos_code: '4924'
+    name: そば･大+肉ﾐｿ(酢･ﾗｰ)
+    sub_items:
+      - 牛丼　大
+      - 肉味噌ねぎ
+  - pos_code: '4925'
+    name: そば･特+肉ﾐｿ(酢･ﾗｰ)
+    sub_items:
+      - 牛丼　特
+      - 肉味噌ねぎ
+  - pos_code: '4926'
+    name: そば･超特+肉ﾐｿ(酢･ﾗｰ)
+    sub_items:
+      - 牛丼　超特
+      - 肉味噌ねぎ
+  - pos_code: '4921'
+    name: そば･小+肉ﾐｿ(酢･ﾗｰ)
+    sub_items:
+      - 牛丼　小
+      - 肉味噌ねぎ
+  - pos_code: '4877'
+    name: そば･並+ｷﾑﾁ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　並
+      - キムチ
+  - pos_code: '4878'
+    name: そば･ｱﾀﾏ+ｷﾑﾁ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　アタマ
+      - キムチ
+  - pos_code: '4879'
+    name: そば･大+ｷﾑﾁ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　大
+      - キムチ
+  - pos_code: '4880'
+    name: そば･特+ｷﾑﾁ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　特
+      - キムチ
+  - pos_code: '4881'
+    name: そば･超特+ｷﾑﾁ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　超特
+      - キムチ
+  - pos_code: '4876'
+    name: そば･小+ｷﾑﾁ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　小
+      - キムチ
+  - pos_code: '4883'
+    name: そば･並+ﾈｷﾞﾗｰ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　並
+      - ねぎラー油
+  - pos_code: '4884'
+    name: そば･ｱﾀﾏ+ﾈｷﾞﾗｰ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　アタマ
+      - ねぎラー油
+  - pos_code: '4885'
+    name: そば･大+ﾈｷﾞﾗｰ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　大
+      - ねぎラー油
+  - pos_code: '4886'
+    name: そば･特+ﾈｷﾞﾗｰ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　特
+      - ねぎラー油
+  - pos_code: '4887'
+    name: そば･超特+ﾈｷﾞﾗｰ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　超特
+      - ねぎラー油
+  - pos_code: '4882'
+    name: そば･小+ﾈｷﾞﾗｰ(酢・ﾗｰ)
+    sub_items:
+      - 牛丼　小
+      - ねぎラー油
+  - pos_code: '1039'
+    name: 肉大
+    sub_items:
+      - 肉大盛
+  - pos_code: '4836'
+    name: 肉大
+    sub_items:
+      - 肉大盛
+  - pos_code: '9039'
+    name: 肉大
+    sub_items:
+      - 肉大盛
+  - pos_code: '1040'
+    name: チゲ鍋(ｷﾑﾁ)
+    sub_items:
+      - 牛スンドゥブチゲ鍋膳
+      - キムチ
+      - 唐辛子
+      - 玉子
+  - pos_code: '4832'
+    name: チゲ鍋(ｷﾑﾁ)
+    sub_items:
+      - 牛スンドゥブチゲ鍋膳
+      - キムチ
+      - 唐辛子
+      - 玉子
+  - pos_code: '9040'
+    name: チゲ鍋(ｷﾑﾁ)
+    sub_items:
+      - 牛スンドゥブチゲ鍋膳
+      - キムチ
+      - 唐辛子
+      - 玉子
+  - pos_code: '1041'
+    name: 単)チゲ鍋
+    sub_items:
+      - 単)牛スンドゥブチゲ鍋
+      - 唐辛子
+      - 玉子
+  - pos_code: '4833'
+    name: 単)チゲ鍋
+    sub_items:
+      - 単)牛スンドゥブチゲ鍋
+      - 唐辛子
+      - 玉子
+  - pos_code: '9041'
+    name: 単)チゲ鍋
+    sub_items:
+      - 単)牛スンドゥブチゲ鍋
+      - 唐辛子
+      - 玉子
+  - pos_code: '2069'
+    name: D)鍋膳･牛すき２倍
+    sub_items:
+      - 牛すき鍋膳 肉２倍
+      - 玉子
+  - pos_code: '2070'
+    name: D)ﾁｹﾞ鍋肉大(ｷﾑﾁ)
+    sub_items:
+      - 牛ｽﾝﾄﾞｩﾌﾞﾁｹﾞ鍋肉大
+      - キムチ
+      - 唐辛子
+      - 玉子
+  - pos_code: '2233'
+    name: D)チゲ鍋(ｷﾑﾁ)
+    sub_items:
+      - 牛スンドゥブチゲ鍋膳
+      - キムチ
+      - 唐辛子
+      - 玉子
+  - pos_code: '2234'
+    name: D)単)チゲ鍋
+    sub_items:
+      - 単)牛スンドゥブチゲ鍋
+      - 唐辛子
+      - 玉子
+  - pos_code: '2235'
+    name: D)肉大
+    sub_items:
+      - 肉大盛
+  - pos_code: '4101'
+    name: 牛丼ｻﾗﾀﾞ牛汁セット
+    sub_items:
+      - サラダ
+      - 牛汁
+  - pos_code: '4102'
+    name: 牛丼お新香牛汁セット
+    sub_items:
+      - お新香
+      - 牛汁
+  - pos_code: '4103'
+    name: キムチ牛丼牛汁セット
+    sub_items:
+      - キムチ
+      - 牛汁
+  - pos_code: '4104'
+    name: 牛丼唐揚牛汁セット
+    sub_items:
+      - から揚げ
+      - 牛汁
+  - pos_code: '4105'
+    name: 牛丼・牛汁セット
+    sub_items:
+      - 牛汁
+  - pos_code: '4219'
+    name: コールスロー
+    sub_items:
+      - コールスロー
+  - pos_code: '4220'
+    name: Ｓコールスローみそ汁
+    sub_items:
+      - コールスロー
+      - みそ汁
+  - pos_code: '4221'
+    name: ﾎﾟﾃﾄコールスロー
+    sub_items:
+      - ﾎﾟﾃﾄｺｰﾙｽﾛｰ
+  - pos_code: '4222'
+    name: Sﾎﾟﾃﾄｺｰﾙｽﾛｰみそ汁
+    sub_items:
+      - ﾎﾟﾃﾄｺｰﾙｽﾛｰ
+      - みそ汁
+  - pos_code: '4609'
+    name: 牛汁
+    sub_items:
+      - 牛汁
+  - pos_code: '4610'
+    name: ※変更牛汁
+    sub_items:
+      - ※変更牛汁
+  - pos_code: '4651'
+    name: 牛丼ｺｰﾙｽﾛｰみそ汁S
+    sub_items:
+      - コールスロー
+      - みそ汁
+  - pos_code: '4652'
+    name: 牛丼ｺｰﾙｽﾛｰとん汁S
+    sub_items:
+      - コールスロー
+      - 豚汁
+  - pos_code: '4835'
+    name: ﾁｹﾞ鍋肉大(ｷﾑﾁ)
+    sub_items:
+      - 牛ｽﾝﾄﾞｩﾌﾞﾁｹﾞ鍋肉大
+      - キムチ
+      - 唐辛子
+      - 玉子
+  - pos_code: '1336'
+    name: そば･並(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼　並
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4671'
+    name: そば･並(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼　並
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '9336'
+    name: そば･並(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼　並
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '1337'
+    name: そば･ｱﾀﾏ(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 アタマ
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4672'
+    name: そば･ｱﾀﾏ(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 アタマ
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '9337'
+    name: そば･ｱﾀﾏ(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 アタマ
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '1338'
+    name: そば･大(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 大
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4673'
+    name: そば･大(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 大
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '9338'
+    name: そば･大(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 大
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '1339'
+    name: そば･特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 特
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4674'
+    name: そば･特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 特
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '9339'
+    name: そば･特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 特
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '1340'
+    name: そば･超特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 超特
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4675'
+    name: そば･超特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 超特
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '9340'
+    name: そば･超特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 超特
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '1341'
+    name: そば･小(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 小
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '4676'
+    name: そば･小(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 小
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '9341'
+    name: そば･小(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 小
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '1347'
+    name: ﾐﾆそば･並(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼　並
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '4677'
+    name: ﾐﾆそば･並(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼　並
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '9347'
+    name: ﾐﾆそば･並(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼　並
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '1348'
+    name: ﾐﾆそば･ｱﾀﾏ(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 アタマ
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '4678'
+    name: ﾐﾆそば･ｱﾀﾏ(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 アタマ
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '9348'
+    name: ﾐﾆそば･ｱﾀﾏ(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 アタマ
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '1349'
+    name: ﾐﾆそば･大(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 大
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '4679'
+    name: ﾐﾆそば･大(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 大
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '9349'
+    name: ﾐﾆそば･大(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 大
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '1350'
+    name: ﾐﾆそば･特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 特
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '4680'
+    name: ﾐﾆそば･特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 特
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '9350'
+    name: ﾐﾆそば･特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 特
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '1351'
+    name: ﾐﾆそば･超特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 超特
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '4681'
+    name: ﾐﾆそば･超特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 超特
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '9351'
+    name: ﾐﾆそば･超特(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 超特
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '1352'
+    name: ﾐﾆそば･小(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 小
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '4682'
+    name: ﾐﾆそば･小(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 小
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '9352'
+    name: ﾐﾆそば･小(酢・ﾗｰ油)
+    sub_items:
+      - 牛丼 小
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '4449'
+    name: 牛丼･ｱﾀﾏ(キムチ)
+    sub_items:
+      - 牛丼　アタマ
+      - キムチ
+  - pos_code: '4452'
+    name: 牛丼･超特(キムチ)
+    sub_items:
+      - 牛丼　超特
+      - キムチ
+  - pos_code: '4447'
+    name: 牛丼･小(キムチ)
+    sub_items:
+      - 牛丼　小
+      - キムチ
+  - pos_code: '4448'
+    name: 牛丼･並(キムチ)
+    sub_items:
+      - 牛丼　並
+      - キムチ
+  - pos_code: '1050'
+    name: 牛丼･超特
+    sub_items:
+      - 牛丼 超特盛
+  - pos_code: '4123'
+    name: 牛丼･超特
+    sub_items:
+      - 牛丼 超特盛
+  - pos_code: '9050'
+    name: 牛丼･超特
+    sub_items:
+      - 牛丼 超特盛
+  - pos_code: '4136'
+    name: 牛丼･超特
+    sub_items:
+      - 牛丼　超特
+  - pos_code: '1662'
+    name: 牛丼･アタマ
+    sub_items:
+      - 牛丼　ｱﾀﾏ大
+  - pos_code: '4120'
+    name: 牛丼･アタマ
+    sub_items:
+      - 牛丼　ｱﾀﾏ大
+  - pos_code: '9662'
+    name: 牛丼･アタマ
+    sub_items:
+      - 牛丼　ｱﾀﾏ大
+  - pos_code: '4133'
+    name: 牛丼･アタマ
+    sub_items:
+      - 牛丼　アタマ
+  - pos_code: '4144'
+    name: 牛丼･小(ねぎ玉)
+    sub_items:
+      - 牛丼 小盛
+      - ねぎ
+      - 玉子
+  - pos_code: '4243'
+    name: 牛丼･小(ねぎ玉)
+    sub_items:
+      - 牛丼　小
+      - ねぎ
+      - 玉子
+  - pos_code: '4145'
+    name: 牛丼･並(ねぎ玉)
+    sub_items:
+      - 牛丼 並盛
+      - ねぎ
+      - 玉子
+  - pos_code: '4244'
+    name: 牛丼･並(ねぎ玉)
+    sub_items:
+      - 牛丼　並
+      - ねぎ
+      - 玉子
+  - pos_code: '4146'
+    name: 牛丼･アタマ(ねぎ玉)
+    sub_items:
+      - 牛丼 ｱﾀﾏ大
+      - ねぎ
+      - 玉子
+  - pos_code: '4245'
+    name: 牛丼･アタマ(ねぎ玉)
+    sub_items:
+      - 牛丼　アタマ
+      - ねぎ
+      - 玉子
+  - pos_code: '4147'
+    name: 牛丼･大(ねぎ玉)
+    sub_items:
+      - 牛丼 大盛
+      - ねぎ
+      - 玉子
+  - pos_code: '4246'
+    name: 牛丼･大(ねぎ玉)
+    sub_items:
+      - 牛丼　大
+      - ねぎ
+      - 玉子
+  - pos_code: '4148'
+    name: 牛丼･特(ねぎ玉)
+    sub_items:
+      - 牛丼 特盛
+      - ねぎ
+      - 玉子
+  - pos_code: '4247'
+    name: 牛丼･特(ねぎ玉)
+    sub_items:
+      - 牛丼　特
+      - ねぎ
+      - 玉子
+  - pos_code: '4149'
+    name: 牛丼･超特(ねぎ玉)
+    sub_items:
+      - 牛丼 超特盛
+      - ねぎ
+      - 玉子
+  - pos_code: '4248'
+    name: 牛丼･超特(ねぎ玉)
+    sub_items:
+      - 牛丼　超特
+      - ねぎ
+      - 玉子
+  - pos_code: '4164'
+    name: 牛丼･小(ねぎ半熟)
+    sub_items:
+      - 牛丼 小盛
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4492'
+    name: 牛丼･小(ねぎ半熟)
+    sub_items:
+      - 牛丼　小
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4165'
+    name: 牛丼･並(ねぎ半熟)
+    sub_items:
+      - 牛丼 並盛
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4493'
+    name: 牛丼･並(ねぎ半熟)
+    sub_items:
+      - 牛丼　並
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4166'
+    name: 牛丼･ｱﾀﾏ(ねぎ半熟)
+    sub_items:
+      - 牛丼 ｱﾀﾏ大
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4494'
+    name: 牛丼･ｱﾀﾏ(ねぎ半熟)
+    sub_items:
+      - 牛丼　アタマ
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4167'
+    name: 牛丼･大(ねぎ半熟)
+    sub_items:
+      - 牛丼 大盛
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4495'
+    name: 牛丼･大(ねぎ半熟)
+    sub_items:
+      - 牛丼　大
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4168'
+    name: 牛丼･特(ねぎ半熟)
+    sub_items:
+      - 牛丼 特盛
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4496'
+    name: 牛丼･特(ねぎ半熟)
+    sub_items:
+      - 牛丼　特
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4169'
+    name: 牛丼･超特(ねぎ半熟)
+    sub_items:
+      - 牛丼 超特盛
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4497'
+    name: 牛丼･超特(ねぎ半熟)
+    sub_items:
+      - 牛丼　超特
+      - ねぎ
+      - 半熟玉子
+  - pos_code: '4233'
+    name: 牛丼･小(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 小
+      - おろしポン酢
+      - ご飯
+  - pos_code: '4234'
+    name: 牛丼･並(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 並
+      - おろしポン酢
+      - ご飯
+  - pos_code: '4235'
+    name: 牛丼･ｱﾀﾏ(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 頭
+      - おろしポン酢
+      - ご飯
+  - pos_code: '4236'
+    name: 牛丼･大(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 大
+      - おろしポン酢
+      - ご飯
+  - pos_code: '4237'
+    name: 牛丼･特(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 特
+      - おろしポン酢
+      - ご飯
+  - pos_code: '4238'
+    name: 牛丼･超特(ﾎﾟﾝ酢)
+    sub_items:
+      - おろしポン酢牛丼 超特
+      - おろしポン酢
+      - ご飯
+  - pos_code: '4435'
+    name: 牛丼･小(ねぎだく)
+    sub_items:
+      - 牛丼 小盛
+      - TPねぎだく
+  - pos_code: '4486'
+    name: 牛丼･小(ねぎだく)
+    sub_items:
+      - 牛丼　小
+      - TPねぎだく
+  - pos_code: '4436'
+    name: 牛丼･並(ねぎだく)
+    sub_items:
+      - 牛丼 並盛
+      - TPねぎだく
+  - pos_code: '4487'
+    name: 牛丼･並(ねぎだく)
+    sub_items:
+      - 牛丼　並
+      - TPねぎだく
+  - pos_code: '4437'
+    name: 牛丼･ｱﾀﾏ(ねぎだく)
+    sub_items:
+      - 牛丼 ｱﾀﾏ大
+      - TPねぎだく
+  - pos_code: '4488'
+    name: 牛丼･ｱﾀﾏ(ねぎだく)
+    sub_items:
+      - 牛丼　アタマ
+      - TPねぎだく
+  - pos_code: '4439'
+    name: 牛丼･特(ねぎだく)
+    sub_items:
+      - 牛丼 特盛
+      - TPねぎだく
+  - pos_code: '4490'
+    name: 牛丼･特(ねぎだく)
+    sub_items:
+      - 牛丼　特
+      - TPねぎだく
+  - pos_code: '4440'
+    name: 牛丼･超特(ねぎだく)
+    sub_items:
+      - 牛丼 超特盛
+      - TPねぎだく
+  - pos_code: '4491'
+    name: 牛丼･超特(ねぎだく)
+    sub_items:
+      - 牛丼　超特
+      - TPねぎだく
+  - pos_code: '4394'
+    name: 牛丼･小(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　小
+      - TP肉味噌
+  - pos_code: '4395'
+    name: 牛丼･並(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　並
+      - TP肉味噌
+  - pos_code: '4396'
+    name: 牛丼･ｱﾀﾏ(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　アタマ
+      - TP肉味噌
+  - pos_code: '4397'
+    name: 牛丼･大(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　大
+      - TP肉味噌
+  - pos_code: '4398'
+    name: 牛丼･特(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　特
+      - TP肉味噌
+  - pos_code: '4399'
+    name: 牛丼･超特(肉味噌ﾈｷﾞ)
+    sub_items:
+      - 牛丼　超特
+      - TP肉味噌
+  - pos_code: '4388'
+    name: 牛丼･小(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼･小盛
+      - 明太高菜マヨ
+  - pos_code: '4548'
+    name: 牛丼･小(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 小
+      - 明太高菜マヨ
+  - pos_code: '4389'
+    name: 牛丼･並(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼･並盛
+      - 明太高菜マヨ
+  - pos_code: '4549'
+    name: 牛丼･並(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 並
+      - 明太高菜マヨ
+  - pos_code: '4390'
+    name: 牛丼･ｱﾀﾏ(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼･アタマ
+      - 明太高菜マヨ
+  - pos_code: '4550'
+    name: 牛丼･ｱﾀﾏ(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 頭
+      - 明太高菜マヨ
+  - pos_code: '4391'
+    name: 牛丼･大(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼･大盛
+      - 明太高菜マヨ
+  - pos_code: '4551'
+    name: 牛丼･大(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 大
+      - 明太高菜マヨ
+  - pos_code: '4392'
+    name: 牛丼･特(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼･特盛
+      - 明太高菜マヨ
+  - pos_code: '4552'
+    name: 牛丼･特(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 特
+      - 明太高菜マヨ
+  - pos_code: '4393'
+    name: 牛丼･超特(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼･超特盛
+      - 明太高菜マヨ
+  - pos_code: '4553'
+    name: 牛丼･超特(明高ﾏﾖ)
+    sub_items:
+      - 明太高菜マヨ牛丼 超特
+      - 明太高菜マヨ
+  - pos_code: '4508'
+    name: 牛丼･小(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　小
+      - ねぎラー油
+  - pos_code: '4694'
+    name: 牛丼･小(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼 小盛
+      - ねぎラー油
+  - pos_code: '4509'
+    name: 牛丼･並(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　並
+      - ねぎラー油
+  - pos_code: '4695'
+    name: 牛丼･並(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼 並盛
+      - ねぎラー油
+  - pos_code: '4510'
+    name: 牛丼･アタマ(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　アタマ
+      - ねぎラー油
+  - pos_code: '4696'
+    name: 牛丼･アタマ(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼 ｱﾀﾏ大
+      - ねぎラー油
+  - pos_code: '4511'
+    name: 牛丼･大(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　大
+      - ねぎラー油
+  - pos_code: '4697'
+    name: 牛丼･大(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼 大盛
+      - ねぎラー油
+  - pos_code: '4512'
+    name: 牛丼･特(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　特
+      - ねぎラー油
+  - pos_code: '4698'
+    name: 牛丼･特(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼 特盛
+      - ねぎラー油
+  - pos_code: '4513'
+    name: 牛丼･超特(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼　超特
+      - ねぎラー油
+  - pos_code: '4699'
+    name: 牛丼･超特(ﾈｷﾞﾗｰ)
+    sub_items:
+      - 牛丼 超特盛
+      - ねぎラー油
+  - pos_code: '4575'
+    name: 牛丼･小(肉だく)
+    sub_items:
+      - 牛丼　小
+      - TP肉だく
+  - pos_code: '4749'
+    name: 牛丼･小(肉だく)
+    sub_items:
+      - 牛丼 小盛
+      - TP肉だく
+  - pos_code: '4576'
+    name: 牛丼･並(肉だく)
+    sub_items:
+      - 牛丼　並
+      - TP肉だく
+  - pos_code: '4750'
+    name: 牛丼･並(肉だく)
+    sub_items:
+      - 牛丼 並盛
+      - TP肉だく
+  - pos_code: '4577'
+    name: 牛丼･アタマ(肉だく)
+    sub_items:
+      - 牛丼　アタマ
+      - TP肉だく
+  - pos_code: '4751'
+    name: 牛丼･アタマ(肉だく)
+    sub_items:
+      - 牛丼 ｱﾀﾏ大
+      - TP肉だく
+  - pos_code: '4578'
+    name: 牛丼･大(肉だく)
+    sub_items:
+      - 牛丼　大
+      - TP肉だく
+  - pos_code: '4752'
+    name: 牛丼･大(肉だく)
+    sub_items:
+      - 牛丼 大盛
+      - TP肉だく
+  - pos_code: '4579'
+    name: 牛丼･特(肉だく)
+    sub_items:
+      - 牛丼　特
+      - TP肉だく
+  - pos_code: '4753'
+    name: 牛丼･特(肉だく)
+    sub_items:
+      - 牛丼 特盛
+      - TP肉だく
+  - pos_code: '4580'
+    name: 牛丼･超特(肉だく)
+    sub_items:
+      - 牛丼　超特
+      - TP肉だく
+  - pos_code: '4754'
+    name: 牛丼･超特(肉だく)
+    sub_items:
+      - 牛丼 超特盛
+      - TP肉だく
+  - pos_code: '4249'
+    name: 牛丼･小(チーズ)
+    sub_items:
+      - 牛丼　小
+      - チーズ
+  - pos_code: '4683'
+    name: 牛丼･小(チーズ)
+    sub_items:
+      - 牛丼 小盛
+      - チーズ
+  - pos_code: '4250'
+    name: 牛丼･並(チーズ)
+    sub_items:
+      - 牛丼　並
+      - チーズ
+  - pos_code: '4684'
+    name: 牛丼･並(チーズ)
+    sub_items:
+      - 牛丼 並盛
+      - チーズ
+  - pos_code: '4252'
+    name: 牛丼･大(チーズ)
+    sub_items:
+      - 牛丼　大
+      - チーズ
+  - pos_code: '4686'
+    name: 牛丼･大(チーズ)
+    sub_items:
+      - 牛丼 大盛
+      - チーズ
+  - pos_code: '4450'
+    name: 牛丼･大(キムチ)
+    sub_items:
+      - 牛丼　大
+      - キムチ
+  - pos_code: '4251'
+    name: 牛丼･アタマ(チーズ)
+    sub_items:
+      - 牛丼　アタマ
+      - チーズ
+  - pos_code: '4685'
+    name: 牛丼･アタマ(チーズ)
+    sub_items:
+      - 牛丼 ｱﾀﾏ大
+      - チーズ
+  - pos_code: '4253'
+    name: 牛丼･特(チーズ)
+    sub_items:
+      - 牛丼　特
+      - チーズ
+  - pos_code: '4687'
+    name: 牛丼･特(チーズ)
+    sub_items:
+      - 牛丼 特盛
+      - チーズ
+  - pos_code: '4254'
+    name: 牛丼･超特(チーズ)
+    sub_items:
+      - 牛丼　超特
+      - チーズ
+  - pos_code: '4688'
+    name: 牛丼･超特(チーズ)
+    sub_items:
+      - 牛丼 超特盛
+      - チーズ
+  - pos_code: '4451'
+    name: 牛丼･特(キムチ)
+    sub_items:
+      - 牛丼　特
+      - キムチ
+  - pos_code: '4332'
+    name: 担々・牛丼 並
+    sub_items:
+      - 牛丼 並盛
+      - 汁なし担々麺
+  - pos_code: '4333'
+    name: 担々･牛丼 ｱﾀﾏ
+    sub_items:
+      - 牛丼 ｱﾀﾏ大盛
+      - 汁なし担々麺
+  - pos_code: '4334'
+    name: 担々･牛丼 大
+    sub_items:
+      - 牛丼 大盛
+      - 汁なし担々麺
+  - pos_code: '4335'
+    name: 担々･牛丼 特
+    sub_items:
+      - 牛丼 特盛
+      - 汁なし担々麺
+  - pos_code: '4336'
+    name: 担々･牛丼 超特
+    sub_items:
+      - 牛丼 超特盛
+      - 汁なし担々麺
+  - pos_code: '4337'
+    name: 担々･牛丼 小
+    sub_items:
+      - 牛丼 小盛
+      - 汁なし担々麺
+  - pos_code: '4733'
+    name: ミニ担々・牛丼 並
+    sub_items:
+      - 牛丼 並盛
+      - ミニ汁なし担々麺
+  - pos_code: '4734'
+    name: ミニ担々･牛丼 ｱﾀﾏ
+    sub_items:
+      - 牛丼 ｱﾀﾏ大盛
+      - ミニ汁なし担々麺
+  - pos_code: '4735'
+    name: ミニ担々･牛丼 大
+    sub_items:
+      - 牛丼 大盛
+      - ミニ汁なし担々麺
+  - pos_code: '4736'
+    name: ミニ担々･牛丼 特
+    sub_items:
+      - 牛丼 特盛
+      - ミニ汁なし担々麺
+  - pos_code: '4737'
+    name: ミニ担々･牛丼 超特
+    sub_items:
+      - 牛丼 超特盛
+      - ミニ汁なし担々麺
+  - pos_code: '4738'
+    name: ミニ担々･牛丼 小
+    sub_items:
+      - 牛丼 小盛
+      - ミニ汁なし担々麺
+  - pos_code: '4474'
+    name: 超特盛
+    sub_items:
+      - 牛丼 超特盛
+  - pos_code: '9441'
+    name: 超特盛
+    sub_items:
+      - 牛丼 超特盛
+  - pos_code: '4588'
+    name: 超特盛
+    sub_items:
+      - 牛丼　超特
+  - pos_code: '1014'
+    name: ＴＰねぎだく
+    sub_items:
+      - TPねぎだく
+  - pos_code: '9014'
+    name: ＴＰねぎだく
+    sub_items:
+      - TPねぎだく
+  - pos_code: '4213'
+    name: ＴＰねぎだく
+    sub_items:
+      - ねぎだく
+  - pos_code: '1208'
+    name: ミニ牛丼ｾｯﾄ
+    sub_items:
+      - ﾐﾆ牛丼ｾｯﾄ
+      - ﾐﾆ牛丼ｾｯﾄ
+  - pos_code: '4174'
+    name: ミニ牛丼ｾｯﾄ
+    sub_items:
+      - ﾐﾆ牛丼ｾｯﾄ
+      - ﾐﾆ牛丼ｾｯﾄ
+  - pos_code: '1226'
+    name: ごはん大盛
+    sub_items:
+      - ご飯　大
+  - pos_code: '9226'
+    name: ごはん大盛
+    sub_items:
+      - ご飯　大
+  - pos_code: '4229'
+    name: ごはん大盛
+    sub_items:
+      - ご飯 大盛
+  - pos_code: '1251'
+    name: しじみ汁
+    sub_items:
+      - しじみ汁
+  - pos_code: '9251'
+    name: しじみ汁
+    sub_items:
+      - しじみ汁
+  - pos_code: '4758'
+    name: しじみ汁
+    sub_items:
+      - しじみ
+  - pos_code: '1266'
+    name: ｽﾀﾐﾅ超特盛丼
+    sub_items:
+      - ｽﾀﾐﾅ超特盛
+      - 追い飯
+      - ﾆﾝﾆｸﾏｼﾏｼだれ
+      - 玉子
+  - pos_code: '9266'
+    name: ｽﾀﾐﾅ超特盛丼
+    sub_items:
+      - ｽﾀﾐﾅ超特盛
+      - 追い飯
+      - ﾆﾝﾆｸﾏｼﾏｼだれ
+      - 玉子
+  - pos_code: '4129'
+    name: ｽﾀﾐﾅ超特盛丼
+    sub_items:
+      - ｽﾀﾐﾅ超特盛丼
+      - 追い飯
+      - ﾆﾝﾆｸﾏｼﾏｼだれ
+      - 玉子
+  - pos_code: '1704'
+    name: 単)タルタル
+    sub_items:
+      - 単)タルタル
+  - pos_code: '4526'
+    name: 単)タルタル
+    sub_items:
+      - 単)タルタル
+  - pos_code: '9704'
+    name: 単)タルタル
+    sub_items:
+      - 単)タルタル
+  - pos_code: '2294'
+    name: 単)タルタル
+    sub_items:
+      - タルタル
+  - pos_code: '1798'
+    name: から揚げ３個
+    sub_items:
+      - から揚げ３個
+  - pos_code: '4340'
+    name: から揚げ３個
+    sub_items:
+      - から揚げ３個
+  - pos_code: '9798'
+    name: から揚げ３個
+    sub_items:
+      - から揚げ３個
+  - pos_code: '2219'
+    name: から揚げ３個
+    sub_items:
+      - 唐揚げ３個
+  - pos_code: '1799'
+    name: から揚げ６個
+    sub_items:
+      - から揚げ６個
+  - pos_code: '4341'
+    name: から揚げ６個
+    sub_items:
+      - から揚げ６個
+  - pos_code: '9799'
+    name: から揚げ６個
+    sub_items:
+      - から揚げ６個
+  - pos_code: '2220'
+    name: から揚げ６個
+    sub_items:
+      - 唐揚げ６個
+  - pos_code: '1800'
+    name: から揚げ９個
+    sub_items:
+      - から揚げ９個
+  - pos_code: '4342'
+    name: から揚げ９個
+    sub_items:
+      - から揚げ９個
+  - pos_code: '9800'
+    name: から揚げ９個
+    sub_items:
+      - から揚げ９個
+  - pos_code: '2221'
+    name: から揚げ９個
+    sub_items:
+      - 唐揚げ９個
+  - pos_code: '1047'
+    name: 牛丼･小
+    sub_items:
+      - 牛丼　小盛
+  - pos_code: '9047'
+    name: 牛丼･小
+    sub_items:
+      - 牛丼　小盛
+  - pos_code: '4118'
+    name: 牛丼･小
+    sub_items:
+      - 牛丼　小
+  - pos_code: '4131'
+    name: 牛丼･小
+    sub_items:
+      - 牛丼　小
+  - pos_code: '2039'
+    name: D）★肉２倍盛
+    sub_items:
+      - 牛皿肉２倍盛
+  - pos_code: '2067'
+    name: D）★肉２倍盛
+    sub_items:
+      - 肉２倍盛
+  - pos_code: '2498'
+    name: D)ＴＰタルタル
+    sub_items:
+      - TPタルタル
+      - タルタル
+  - pos_code: '4470'
+    name: 並盛
+    sub_items:
+      - 牛丼 並盛
+  - pos_code: '4584'
+    name: 並盛
+    sub_items:
+      - 牛丼　並
+  - pos_code: '9437'
+    name: 並盛
+    sub_items:
+      - 牛丼　並
+  - pos_code: '2032'
+    name: D)焼肉丼･並
+    sub_items:
+      - 牛焼肉丼 並
+  - pos_code: '2659'
+    name: D)焼肉丼･並
+    sub_items:
+      - 牛焼肉丼 並
+  - pos_code: '2330'
+    name: D)焼肉丼･並
+    sub_items:
+      - 焼肉丼 並
+  - pos_code: '2675'
+    name: D)焼肉丼･並
+    sub_items:
+      - 焼肉丼 並
+  - pos_code: '2033'
+    name: D)焼肉丼･大
+    sub_items:
+      - 牛焼肉丼 大
+  - pos_code: '2660'
+    name: D)焼肉丼･大
+    sub_items:
+      - 牛焼肉丼 大
+  - pos_code: '2332'
+    name: D)焼肉丼･大
+    sub_items:
+      - 焼肉丼 大
+  - pos_code: '2677'
+    name: D)焼肉丼･大
+    sub_items:
+      - 焼肉丼 大
+  - pos_code: '2034'
+    name: D)焼肉さら
+    sub_items:
+      - 牛焼肉皿
+  - pos_code: '2335'
+    name: D)焼肉さら
+    sub_items:
+      - 焼肉皿
+  - pos_code: '2141'
+    name: D)豚さら･並
+    sub_items:
+      - 豚皿 並盛
+  - pos_code: '2622'
+    name: D)豚さら･並
+    sub_items:
+      - 豚皿　並
+  - pos_code: '2142'
+    name: D)豚さら･大
+    sub_items:
+      - 豚皿 大盛
+  - pos_code: '2623'
+    name: D)豚さら･大
+    sub_items:
+      - 豚皿　大
+  - pos_code: '2143'
+    name: D)豚さら･特
+    sub_items:
+      - 豚皿 特盛
+  - pos_code: '2624'
+    name: D)豚さら･特
+    sub_items:
+      - 豚皿　特
+  - pos_code: '2951'
+    name: つゆだく
+    sub_items:
+      - つゆだく
+  - pos_code: '4810'
+    name: つゆだく
+    sub_items:
+      - つゆだく
+  - pos_code: '9954'
+    name: つゆだく
+    sub_items:
+      - つゆだく
+  - pos_code: '4909'
+    name: つゆだく
+    sub_items:
+      - 牛丼並ﾂﾕﾀﾞｸ
+  - pos_code: '2952'
+    name: つゆぬき
+    sub_items:
+      - つゆぬき
+  - pos_code: '4811'
+    name: つゆぬき
+    sub_items:
+      - つゆぬき
+  - pos_code: '9955'
+    name: つゆぬき
+    sub_items:
+      - つゆぬき
+  - pos_code: '4910'
+    name: つゆぬき
+    sub_items:
+      - 牛丼並ﾂﾕﾇｷ
+  - pos_code: '4644'
+    name: 麦ご飯大盛
+    sub_items:
+      - 麦ご飯増量
+  - pos_code: '4815'
+    name: 麦ご飯大盛
+    sub_items:
+      - 麦ご飯大盛
+  - pos_code: '4472'
+    name: 大盛
+    sub_items:
+      - 牛丼 大盛
+  - pos_code: '4586'
+    name: 大盛
+    sub_items:
+      - 牛丼　大
+  - pos_code: '9439'
+    name: 大盛
+    sub_items:
+      - 牛丼　大
+  - pos_code: '4473'
+    name: 特盛
+    sub_items:
+      - 牛丼 特盛
+  - pos_code: '4587'
+    name: 特盛
+    sub_items:
+      - 牛丼　特
+  - pos_code: '9440'
+    name: 特盛
+    sub_items:
+      - 牛丼　特
+  - pos_code: '1021'
+    name: 牛さら･並
+    sub_items:
+      - 牛皿　並盛
+  - pos_code: '9021'
+    name: 牛さら･並
+    sub_items:
+      - 牛皿　並盛
+  - pos_code: '4124'
+    name: 牛さら･並
+    sub_items:
+      - 牛皿　並
+  - pos_code: '4765'
+    name: 牛さら･並
+    sub_items:
+      - 牛皿　並
+  - pos_code: '1024'
+    name: 牛さら･大
+    sub_items:
+      - 牛皿　大盛
+  - pos_code: '9024'
+    name: 牛さら･大
+    sub_items:
+      - 牛皿　大盛
+  - pos_code: '4125'
+    name: 牛さら･大
+    sub_items:
+      - 牛皿　大
+  - pos_code: '4766'
+    name: 牛さら･大
+    sub_items:
+      - 牛皿　大
+  - pos_code: '1027'
+    name: 牛さら･特
+    sub_items:
+      - 牛皿　特盛
+  - pos_code: '9027'
+    name: 牛さら･特
+    sub_items:
+      - 牛皿　特盛
+  - pos_code: '4126'
+    name: 牛さら･特
+    sub_items:
+      - 牛皿　特
+  - pos_code: '4767'
+    name: 牛さら･特
+    sub_items:
+      - 牛皿　特
+  - pos_code: '1556'
+    name: 変更ご飯増量(無料
+    sub_items:
+      - ご飯大盛
+  - pos_code: '4807'
+    name: 変更ご飯増量(無料
+    sub_items:
+      - ご飯大盛
+  - pos_code: '2043'
+    name: 変更ご飯増量(無料
+    sub_items:
+      - ご飯大盛り
+  - pos_code: '2003'
+    name: D)牛丼・ｱﾀﾏ
+    sub_items:
+      - 牛丼  ｱﾀﾏ大
+  - pos_code: '2579'
+    name: D)牛丼・ｱﾀﾏ
+    sub_items:
+      - 牛丼　頭
+  - pos_code: '2297'
+    name: 並
+    sub_items:
+      - 牛丼　並
+  - pos_code: '2631'
+    name: 並
+    sub_items:
+      - 牛丼 並盛
+  - pos_code: '2687'
+    name: 並
+    sub_items:
+      - ﾁｰｽﾞ牛丼 並盛
+  - pos_code: '2693'
+    name: 並
+    sub_items:
+      - 牛丼 並盛
+      - ねぎ
+  - pos_code: '2710'
+    name: 並
+    sub_items:
+      - 明太高菜マヨ牛丼 並盛
+      - 明太高菜マヨ
+  - pos_code: '2630'
+    name: 小
+    sub_items:
+      - 牛丼 小盛
+  - pos_code: '2686'
+    name: 小
+    sub_items:
+      - ﾁｰｽﾞ牛丼 小盛
+  - pos_code: '2692'
+    name: 小
+    sub_items:
+      - 牛丼 小盛
+      - ねぎ
+  - pos_code: '2709'
+    name: 小
+    sub_items:
+      - 明太高菜マヨ牛丼 小盛
+      - 明太高菜マヨ
+  - pos_code: '2632'
+    name: アタマ
+    sub_items:
+      - 牛丼 アタマ
+  - pos_code: '2688'
+    name: アタマ
+    sub_items:
+      - ﾁｰｽﾞ牛丼 ｱﾀﾏ
+  - pos_code: '2694'
+    name: アタマ
+    sub_items:
+      - 牛丼 アタマ
+      - ねぎ
+  - pos_code: '2711'
+    name: アタマ
+    sub_items:
+      - 明太高菜マヨ牛丼 ｱﾀﾏ
+      - 明太高菜マヨ
+  - pos_code: '9438'
+    name: アタマ
+    sub_items:
+      - 牛丼　ｱﾀﾏ大
+  - pos_code: '2633'
+    name: 大
+    sub_items:
+      - 牛丼 大盛
+  - pos_code: '2689'
+    name: 大
+    sub_items:
+      - ﾁｰｽﾞ牛丼 大盛
+  - pos_code: '2695'
+    name: 大
+    sub_items:
+      - 牛丼 大盛
+      - ねぎ
+  - pos_code: '2712'
+    name: 大
+    sub_items:
+      - 明太高菜マヨ牛丼 大盛
+      - 明太高菜マヨ
+  - pos_code: '2634'
+    name: 特
+    sub_items:
+      - 牛丼 特盛
+  - pos_code: '2690'
+    name: 特
+    sub_items:
+      - ﾁｰｽﾞ牛丼 特盛
+  - pos_code: '2696'
+    name: 特
+    sub_items:
+      - 牛丼 特盛
+      - ねぎ
+  - pos_code: '2713'
+    name: 特
+    sub_items:
+      - 明太高菜マヨ牛丼 特盛
+      - 明太高菜マヨ
+  - pos_code: '2635'
+    name: 超特
+    sub_items:
+      - 牛丼 超特盛
+  - pos_code: '2691'
+    name: 超特
+    sub_items:
+      - ﾁｰｽﾞ牛丼 超特盛
+  - pos_code: '2697'
+    name: 超特
+    sub_items:
+      - 牛丼 超特盛
+      - ねぎ
+  - pos_code: '2714'
+    name: 超特
+    sub_items:
+      - 明太高菜マヨ牛丼 超特盛
+      - 明太高菜マヨ
+  - pos_code: '4108'
+    name: 牛丼･大(ねぎだく)
     sub_items:
       - 牛丼 大盛
       - TPねぎだく
-  - name: 牛丼･大(ねぎだく)
+      - 玉子
+  - pos_code: '4109'
+    name: 牛丼･大(ねぎだく)
     sub_items:
-      - 牛丼　大
+      - 牛丼 大盛
       - TPねぎだく
-  - name: 肉２倍盛
+      - 玉子
+  - pos_code: '1334'
+    name: ■■■■■■■■■■
     sub_items:
-      - 肉2倍盛
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '9334'
+    name: ■■■■■■■■■■
+    sub_items:
+      - 油そば
+      - 酢･ラー油
+  - pos_code: '1335'
+    name: ■■■■■■■■■■
+    sub_items:
+      - ミニ油そば
+      - 酢･ラー油
+  - pos_code: '9335'
+    name: ■■■■■■■■■■
+    sub_items:
+      - ミニ油そば
+      - 酢･ラー油

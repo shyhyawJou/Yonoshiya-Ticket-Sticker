@@ -5,7 +5,8 @@ TrayStateMachine 操作 TrayTracker 手上的 `trays` 字典，但不擁有它
 （每個方法都把 `trays` 當參數傳進來，而不是自己 new 一份）。
 
 職責：
-    - 依 stable_frames 決定要不要送出 OCR task、同時只送哪一個 (generate_tasks)
+    - 列出還在等 OCR 的物件與各自要穩定幾幀 (ocr_candidates)；挑哪一幀送、什麼時候送
+      交給 logic/frame_quality.py::FrameSelector。generate_tasks 是不挑幀的原始判斷
     - 標記某個 ticket/sticker/stub 已送出 OCR，避免重複送單 (set_ocr_busy)
     - 收到 OCR 結果後，依物件類別交給對應的 reader 解讀並套用 (apply_ocr_result)
     - 每幀的生命週期檢查：貼紙離開、錯誤品項移除、警示心跳、第二張傳票離開、醬料包直讀
@@ -13,8 +14,13 @@ TrayStateMachine 操作 TrayTracker 手上的 `trays` 字典，但不擁有它
 各類別的結果怎麼解讀、怎麼套用到訂單，在 logic/readers/：
     readers/ticket.py   TicketReader   大傳票（主票開單、第二張傳票合併）
     readers/sticker.py  StickerReader  餐點貼紙（比對、錯誤品項確認、完成判定）
-    readers/stub.py     StubReader     客戶聯小票（解析、JSON 格式化、主票交叉驗證）
-    readers/date_label.py              沙拉日期標籤的判定（成組核對在 StickerReader）
+    readers/stub.py     StubReader     小傳票（解析、獨立開單、候選小傳票、副票記錄、大小傳票比對）
+    readers/candidates.py              候選票（第二張以後）的判斷規則，大小傳票共用
+    readers/secondary.py               副票的單號前提、每張貼紙的副票比對、訂單結束那一行（log 等級 SECOND）
+主票 / 副票用類別分（Tray.opened_by）：先開單的那一類（大傳票或小傳票）跟前端互動、決定完成；
+另一類照樣讀，主號跟主票相同才在背後比對、只記 log（讀到時比傳票內容、每張貼紙再比一次、
+訂單結束時 log_secondary_outcome 算它自己會不會完成）。
+    readers/date_label.py              沙拉日期標籤的判定（需求在 OrderRequirements、核對在 StickerReader）
 傳票文字的解析器依品牌放在 logic/yoshinoya/、logic/szm/（見 readers/base.py）。
 傳票品項怎麼換算成待核對的貼紙（兩個 reader 共用）在 logic/order_requirements.py。
 
@@ -26,21 +32,37 @@ TrayStateMachine 操作 TrayTracker 手上的 `trays` 字典，但不擁有它
 from __future__ import annotations
 
 from collections import Counter
-from typing import Dict, List, Optional
+from typing import Dict, List, NamedTuple, Optional
 
 import numpy as np
 import time
 from loguru import logger
 
 from logic.geometry import PolygonXYXY
-from logic.models import Tray, TrayState
+from logic.models import KIND_LABEL, STUB_KIND, TICKET_KIND, TrackedItem, Tray, TrayState
 from logic.order_requirements import OrderRequirements
+from logic.readers import secondary
 from logic.readers.base import TicketParser, find_task_item
+from logic.readers.candidates import SECONDARY_MAX_READS
 from logic.readers.debug_hooks import ReaderDebugHooks
 from logic.readers.sticker import StickerReader, blocks_completion
 from logic.readers.sticker_matcher import StickerMatcher
 from logic.readers.stub import StubReader
 from logic.readers.ticket import TicketReader
+
+
+class OcrCandidate(NamedTuple):
+    """一個還在等 OCR 的物件（TrayStateMachine.ocr_candidates）。
+
+    task:         送出時的 OCR task（tray_id / type / bbox / xywhr / cls_name / trace / target）
+    item:         被讀的那個追蹤物件（主傳票的 task 沒帶 target，所以另外放）
+    need:         穩定幾幀才能送（傳票 n_settle_frame、貼紙 sticker_settle_frame、小傳票 stable_frames）
+    dispatchable: 這一幀能不能送；False = 仍在等，只是要先等別張讀完
+    """
+    task: dict
+    item: TrackedItem
+    need: int
+    dispatchable: bool = True
 
 
 class TrayStateMachine:
@@ -65,13 +87,27 @@ class TrayStateMachine:
         stub_parser=None,
         date_label=None,
         sticker_settle_frame: int = 0,
+        ticket_index=None,
     ):
         from logic.known_class_items import CLASS_TO_ITEM_NAME
         self.object_class_items = dict(CLASS_TO_ITEM_NAME if object_class_items is None else object_class_items)
+        # 醬料包的品名也換成貼紙側的代表名：訂單清單（menu_variants）用的是代表名，醬料包比對是逐字比
+        # （StickerMatcher.match_known_item）。等價群組（menu_aliases.yaml）改了代表名 / display 時
+        # 不用另外改 known_class_items.py
+        index = getattr(sticker_matcher, "menu_index", None)
+        if index is not None:
+            canon = {cls: index.canonical_or_self(name) for cls, name in self.object_class_items.items()}
+            changed = {cls: f"{self.object_class_items[cls]} → {name}" for cls, name in canon.items()
+                       if name != self.object_class_items[cls]}
+            if changed:
+                logger.info(f"[tray_state_machine] 醬料包品名換成貼紙代表名: {changed}")
+            self.object_class_items = canon
         self.bus = bus
         self.order_parser = order_parser
         self.sticker_matcher = sticker_matcher
         self.stub_parser = stub_parser
+        if self.stub_display_only_enabled:
+            logger.warning("[小傳票展示模式] stub_ticket.yaml display_only=true：小傳票開的單只送 TICKET_READY，不讀貼紙、不比對")
         # 訂單需求（傳票品項 -> 待核對的貼紙組合、完成判定），兩個 reader 共用同一份
         self.requirements = OrderRequirements(menu_variants, menu_distinct, modifier_knowledge)
 
@@ -97,9 +133,16 @@ class TrayStateMachine:
             wrong_item_strong_conf=wrong_item_strong_conf,
             date_label=date_label,
         )
+        # 沙拉日期標籤是每份沙拉都要的獨立品項（2026-12-02），展開需求時要知道哪些是沙拉
+        self.requirements.salad_label = date_label
         self.stub_reader = StubReader(
             stub_parser=stub_parser,
             rec_pred=getattr(order_parser, "rec_pred", None),
+            bus=bus,
+            requirements=self.requirements,
+            ticket_index=ticket_index if ticket_index is not None else getattr(order_parser, "menu_index", None),
+            max_item_qty=max_item_qty,
+            on_recording_start=self.on_recording_start,
         )
 
         # 除錯總覽圖（utils/debug_sheet.py）：兩個 reader 與本類別共用同一份收集 hooks。
@@ -113,6 +156,17 @@ class TrayStateMachine:
         )
         self.ticket_reader.debug = self.debug_hooks
         self.sticker_reader.debug = self.debug_hooks
+        self.stub_reader.debug = self.debug_hooks
+
+    @property
+    def stub_display_only_enabled(self) -> bool:
+        cfg = getattr(self.stub_parser, "cfg", None)
+        return bool(getattr(cfg, "display_only", False))
+
+    def stub_display_only(self, tray: Tray) -> bool:
+        """臨時 demo 開關（stub_ticket.yaml display_only）：小傳票開的單只解析、送前端，
+        之後不派貼紙 / 醬料包 / 副票 / 候選票的工作，訂單停在 WAITING_STICKERS 直到抽走收單"""
+        return tray.opened_by == STUB_KIND and self.stub_display_only_enabled
 
     def set_ocr_busy(self, trays: Dict[str, Tray], tray_id: str, item_type: str, bbox: PolygonXYXY,
                      target=None):
@@ -122,7 +176,13 @@ class TrayStateMachine:
 
         tray = trays[tray_id]
 
-        if item_type == "ticket" and tray.state == TrayState.WAITING_TICKET:
+        if item_type == "ticket" and tray.opened_by == STUB_KIND:
+            # 小傳票開的單：大傳票是副票，讀它不改變 tray.state（否則貼紙會卡住）
+            if tray.ticket:
+                tray.ticket.is_ocr_busy = True
+                self._mark_ocr_sent(tray.ticket)
+
+        elif item_type == "ticket" and tray.state == TrayState.WAITING_TICKET:
             if tray.ticket:
                 tray.ticket.is_ocr_busy = True
                 self._mark_ocr_sent(tray.ticket)
@@ -147,6 +207,13 @@ class TrayStateMachine:
             if tray.stub is not None:
                 tray.stub.item.is_ocr_busy = True
                 self._mark_ocr_sent(tray.stub.item)
+
+        elif item_type == "stub_extra":
+            it = find_task_item([s.item for s in tray.extra_stubs], bbox, target,
+                                skip=lambda it: it.is_ticket_merged)
+            if it is not None:
+                it.is_ocr_busy = True
+                self._mark_ocr_sent(it)
 
     @staticmethod
     def _mark_ocr_sent(item) -> None:
@@ -179,7 +246,7 @@ class TrayStateMachine:
         }
 
     @staticmethod
-    def _task_priority(item, kind: str):
+    def _task_priority(item, kind: str, secondary: bool = False):
         """OCR 排隊的先後（小的先送）。app.py 一次只送清單裡第一個能送的。
 
         以前是照 tray.stickers 的順序挑第一張符合條件的，判錯的貼紙讀完會
@@ -190,23 +257,44 @@ class TrayStateMachine:
           1. 已成立的錯誤品項 / Unknown 排最後：警示由 heartbeat_wrong_items
              定時重發，不靠重讀；重讀只為了等它在訂單空出名額時改判成功
           2. 其餘照「上次讀完的時間」最早的先送，從沒讀過的最優先，誰都不會被餓死
+          3. 副票（不是開單那一類的傳票，只記 log）跟 1 排在一起：不能插在待核對的貼紙前面
+             拖慢現場，但也不能被一直重讀的錯誤貼紙餓死
         """
         settled_alert = kind == "sticker" and (item.is_wrong_item or item.is_unknown_item)
         last = item.last_result_mono if item.ocr_reads > 0 and item.last_result_mono is not None \
             else float("-inf")
-        return (1 if settled_alert else 0, last)
+        return (1 if (settled_alert or secondary) else 0, last)
 
     def generate_tasks(self, trays: Dict[str, Tray]) -> List[dict]:
         """依目前每個 tray 的狀態與穩定度，決定要送出哪些 OCR task。
-        回傳的清單已照 _task_priority 排好；呼叫端送第一個能送的。"""
-        candidates: List[tuple] = []   # (priority, 原本順序, task)
+        回傳的清單已照 _task_priority 排好；呼叫端送第一個能送的。
 
-        def add(item, task):
-            candidates.append((self._task_priority(item, task["type"]), len(candidates), task))
+        LogicEngine 改用 ocr_candidates + FrameSelector（送 OCR 前挑最清楚的一幀）；
+        這裡保留「穩定幀數夠了就送」的原始判斷，給沒有挑幀的呼叫端（工具、測試）。"""
+        return [c.task for c in self.ocr_candidates(trays)
+                if c.dispatchable and c.item.stable_frames >= c.need]
+
+    def ocr_candidates(self, trays: Dict[str, Tray]) -> List[OcrCandidate]:
+        """所有「還在等 OCR」的物件，不看穩定幀數夠不夠（那是 need，交給呼叫端比）。
+
+        送 OCR 前挑幀（logic/frame_quality.py）要在穩定累積期間每幀都替它們打分，
+        所以要的是「誰在等」而不只是「誰現在可以送」。dispatchable=False 是這一幀
+        暫時不能送、但仍然在等的：別張貼紙正在 OCR（tray 在 CHECKING_STICKERS）時，
+        其他貼紙照樣要打分，不然每讀完一張，其餘貼紙累積的最佳幀就全被丟掉。
+        清單已照 _task_priority 排好。
+        """
+        candidates: List[tuple] = []   # (priority, 原本順序, OcrCandidate)
+
+        def add(item, task, need: int, secondary: bool = False, dispatchable: bool = True):
+            candidates.append((self._task_priority(item, task["type"], secondary), len(candidates),
+                               OcrCandidate(task, item, need, dispatchable)))
 
         for tray_id, tray in trays.items():
+            if self.stub_display_only(tray):
+                continue   # 小傳票展示模式：開單後什麼都不再讀
+
             if tray.state == TrayState.WAITING_TICKET:
-                if tray.ticket and tray.ticket.stable_frames >= self.N and not tray.ticket.is_ocr_busy:
+                if tray.ticket and not tray.ticket.is_ocr_busy:
                     add(tray.ticket, {
                         "tray_id": tray.id,
                         "type": "ticket",
@@ -214,13 +302,15 @@ class TrayStateMachine:
                         "xywhr": tray.ticket.xywhr,
                         "cls_name": tray.ticket.cls_name,
                         "trace": self._task_trace(tray.ticket),
-                    })
+                    }, self.N)
 
-            elif tray.state == TrayState.WAITING_STICKERS:
+            elif tray.state in (TrayState.WAITING_STICKERS, TrayState.CHECKING_STICKERS):
+                # CHECKING_STICKERS = 別張貼紙正在 OCR：這張照樣在等（打分），只是這一幀不能送
+                sending = tray.state == TrayState.WAITING_STICKERS
                 for ts in tray.stickers:
                     if ts.cls_name in self.object_class_items:
                         continue  # 醬料包不需要 OCR,交給 resolve_known_class_items 處理
-                    if ts.stable_frames >= self.N_sticker and not ts.is_checked and not ts.is_ocr_busy:
+                    if not ts.is_checked and not ts.is_ocr_busy:
                         add(ts, {
                             "tray_id": tray.id,
                             "type": "sticker",
@@ -229,18 +319,46 @@ class TrayStateMachine:
                             "cls_name": ts.cls_name,
                             "trace": self._task_trace(ts, tray.order_started_mono),
                             "target": ts,   # 標記 / 套用結果都認這個物件，見 readers/base.py::find_task_item
-                        })
-            # 候選(第二張)ticket：不管目前狀態是 WAITING_STICKERS / CHECKING_STICKERS / COMPLETED
+                        }, self.N_sticker, dispatchable=sending)
+            # 主票 / 副票用類別分（Tray.opened_by）：副票照樣讀，排在待核對的貼紙後面
+            ticket_secondary = tray.opened_by == STUB_KIND
+            stub_secondary = tray.opened_by == TICKET_KIND
+
+            # 小傳票開的單：主位大傳票是副票。訂單已經進 WAITING_STICKERS，上面那條不會送它
+            if (ticket_secondary and tray.ticket is not None
+                    and not tray.ticket.is_checked and not tray.ticket.is_ocr_busy
+                    and tray.ticket.ocr_reads < SECONDARY_MAX_READS):
+                add(tray.ticket, {
+                    "tray_id": tray.id,
+                    "type": "ticket",
+                    "bbox": tray.ticket.bbox,
+                    "xywhr": tray.ticket.xywhr,
+                    "cls_name": tray.ticket.cls_name,
+                    "trace": self._task_trace(tray.ticket, tray.order_started_mono),
+                }, self.N, secondary=True)
+
+            # 候選(第二張) ticket / 小傳票：不管目前狀態是 WAITING_STICKERS / CHECKING_STICKERS / COMPLETED
             # 都要繼續看有沒有穩定夠帧、還沒處理過的候選，送去 OCR 判斷單號
             if tray.state in (TrayState.WAITING_STICKERS, TrayState.CHECKING_STICKERS, TrayState.COMPLETED):
                 for et in tray.extra_tickets:
-                    if et.stable_frames >= self.N and not et.is_ocr_busy and not et.is_ticket_merged:
+                    if not et.is_ocr_busy and not et.is_ticket_merged:
                         add(et, {
                             "tray_id": tray.id, "type": "ticket_extra",
                             "bbox": et.bbox, "xywhr": et.xywhr, "cls_name": et.cls_name,
                             "trace": self._task_trace(et, tray.order_started_mono),
                             "target": et,
-                        })
+                        }, self.N, secondary=ticket_secondary)
+                if self.stub_parser is not None:
+                    need = max(1, self.stub_parser.cfg.stable_frames)
+                    for es in tray.extra_stubs:
+                        it = es.item
+                        if not it.is_ocr_busy and not it.is_ticket_merged:
+                            add(it, {
+                                "tray_id": tray.id, "type": "stub_extra",
+                                "bbox": it.bbox, "xywhr": it.xywhr, "cls_name": it.cls_name,
+                                "trace": self._task_trace(it, tray.order_started_mono),
+                                "target": it,
+                            }, need, secondary=stub_secondary)
 
             # 客戶聯（stub / small_order_ticket）：不論有無主票，只要穩定滿設定幀數即可派發 OCR
             if self.stub_parser is not None and tray.stub is not None:
@@ -249,8 +367,7 @@ class TrayStateMachine:
                 need = max(1, self.stub_parser.cfg.stable_frames)
                 max_att = self.stub_parser.cfg.max_attempts
                 if (
-                    it.stable_frames >= need
-                    and not it.is_ocr_busy
+                    not it.is_ocr_busy
                     and not it.is_checked
                     and stub.result is None
                     and stub.attempts < max_att
@@ -263,10 +380,10 @@ class TrayStateMachine:
                         "cls_name": it.cls_name,
                         "trace": self._task_trace(it, tray.order_started_mono),
                         "target": it,
-                    })
+                    }, need, secondary=stub_secondary)
 
         candidates.sort(key=lambda c: (c[0], c[1]))
-        return [task for _, _, task in candidates]
+        return [c for _, _, c in candidates]
 
     def apply_ocr_result(
         self,
@@ -291,16 +408,19 @@ class TrayStateMachine:
         tray = trays[tray_id]
         logger.info(f"[tray state machine] OCR res : \n {rec_res} \n")
 
-        if item_type == "ticket" and tray.state == TrayState.CHECKING_TICKET:
-            self.ticket_reader.apply_ticket_result(tray, tray_id, frame_crop, dt_boxes, rec_res, is_flip)
-            if tray.stub is not None and tray.stub.result is not None:
-                self.stub_reader.verify_single_stub(tray)
+        if item_type == "ticket":
+            if tray.opened_by == STUB_KIND:
+                # 小傳票開的單：大傳票是副票，只記錄（readers/ticket.py::apply_secondary_ticket_result）
+                self.ticket_reader.apply_secondary_ticket_result(tray, tray_id, frame_crop, dt_boxes,
+                                                                 rec_res, is_flip)
+            elif tray.state == TrayState.CHECKING_TICKET:
+                self.ticket_reader.apply_ticket_result(tray, tray_id, frame_crop, dt_boxes, rec_res, is_flip)
+            self.stub_reader.verify_cross(tray)
 
         elif item_type == "ticket_extra":
             self.ticket_reader.apply_extra_ticket_result(tray, tray_id, frame_crop, dt_boxes, rec_res, is_flip,
                                                          task_bbox, target)
-            if tray.stub is not None and tray.stub.result is not None:
-                self.stub_reader.verify_single_stub(tray)
+            self.stub_reader.verify_cross(tray)
 
         elif item_type == "sticker" and tray.state == TrayState.CHECKING_STICKERS:
             self.sticker_reader.apply_sticker_result(tray, tray_id, dt_boxes, rec_res, is_flip,
@@ -309,6 +429,10 @@ class TrayStateMachine:
         elif item_type == "stub":
             self.stub_reader.apply_stub_result(tray, tray_id, dt_boxes, rec_res, is_flip,
                                                task_bbox, target, frame_crop=frame_crop)
+
+        elif item_type == "stub_extra":
+            self.stub_reader.apply_extra_stub_result(tray, tray_id, dt_boxes, rec_res, is_flip,
+                                                     task_bbox, target, frame_crop=frame_crop)
 
     def resolve_effective_combo(self, tray, counts) -> Counter:
         """CSV / 報表用的「最能解釋現場」的組合假設，見 OrderRequirements.resolve_effective_combo"""
@@ -325,7 +449,7 @@ class TrayStateMachine:
         延長門檻,會在達標前就因為 missing_count 超標被 tracker 清掉。
         """
         for tray_id, tray in trays.items():
-            if tray.state != TrayState.WAITING_STICKERS:
+            if tray.state != TrayState.WAITING_STICKERS or self.stub_display_only(tray):
                 continue
 
             for ts in list(tray.stickers):   # 複本：moved_here 會把被接回的那個從 tray.stickers 移除
@@ -462,9 +586,6 @@ class TrayStateMachine:
                 if not ts.is_checked or not ts.item_name:
                     continue
 
-                if self._leave_pair(tray_id, ts):
-                    continue
-
                 item_name = ts.item_name
                 self.debug_hooks.event(tray_id, ts, f"已核對的 {item_name} 離開畫面")
 
@@ -491,31 +612,6 @@ class TrayStateMachine:
                     f"confirmed={confirmed_count}"
                 )
 
-    def _leave_pair(self, tray_id: str, ts) -> bool:
-        """成組的沙拉貼紙（一般貼紙 + 日期標籤，見 StickerReader._join_pair）其中一張離開。
-
-        組裡還有一張在畫面上就不扣 checked_items：日期標籤被手遮住、掀起來，那份沙拉其實還在。
-        口味沙拉收著、還沒配到一般貼紙的日期標籤（pair_partner、pair_with=None）離開也是什麼都不扣。
-        回傳 True = 已處理完（不要再扣）；False = 照一般已核對貼紙離開處理。
-        """
-        other = ts.pair_with
-        if other is not None:
-            ts.pair_with = None
-            other.pair_with = None
-        if ts.pair_partner:
-            # 後到、沒計數的那張走了，什麼都不用扣（兩張同一幀離開、計數的那張先處理時，
-            # 這裡已經解除成組，但它仍然沒計數）
-            logger.info(f"[沙拉日期] tray={tray_id} 成組的 {ts.item_name} 其中一張（沒計數的那張）離開")
-            return True
-        if other is None:
-            return False
-        if not other.is_missing:
-            # 計數的那張走了、另一張還在：改由還在的那張計數
-            other.pair_partner = False
-            logger.info(f"[沙拉日期] tray={tray_id} 成組的 {ts.item_name} 其中一張離開，另一張還在，不扣")
-            return True
-        return False
-
     def heartbeat_wrong_items(self, trays: Dict[str, Tray], heartbeat_interval: float = 1.5) -> None:
         """
         每幀呼叫:對於目前處於 WRONG_ITEM 警示中、且尚未被判定為真的離開
@@ -541,81 +637,49 @@ class TrayStateMachine:
                 })
                 ts.last_wrong_notify_ts = now
     
+    def log_secondary_outcome(self, tray_id: str, tray: Tray) -> None:
+        """訂單結束時，副票那一類（不是開單的那一類傳票）「自己當主票會不會完成」寫一行 log。
+
+        不多讀貼紙：拿每張辨識出品名的貼紙（Tray.identified_counts，主票判錯貼的也算）去比副票
+        自己展開出來的組合。只寫 log，不影響 CSV 與前端。由 LogicEngine._close_order 呼叫，
+        內容在 readers/secondary.py::log_outcome。
+        """
+        secondary.log_outcome(self.requirements, tray)
+
     def resolve_missing_extra_tickets(self, trays: Dict[str, Tray]) -> None:
         """
-        每幀檢查:候選(第二張)ticket 一旦被 tracker 判定「真的離開」(is_missing=True)
-        且尚未通知過:
-        - 如果它之前合併成功過(is_ticket_merged=True)，代表當初已經把品項
-            加進 tray.expected_items / expected_items_display，現在紙離開了
-            就要把當初加進去的那份扣回來——避免「隱藏菜單」：這張紙下次又被
-            放回來重新穩定、重新 OCR，會被當成全新候選重新走一次合併流程，
-            不會因為殘留的舊資料造成無限疊加。
-        - 扣除後重新發送一次 TICKET_READY，讓前端畫面同步移除這批品項。
-        - 標記 has_notified_missing=True，讓 tracker 下一幀清掉這筆候選。
+        每幀檢查：候選（第二張以後的）大傳票 / 小傳票被 tracker 判定「真的離開」（is_missing=True）時：
+
+        - 從沒合併過（沒讀出內容、或判成別筆訂單）：標記 has_notified_missing，tracker 下一幀清掉。
+        - 合併過（is_ticket_merged）：**訂單不動**（2026-12-09 使用者決定）。它加的品項、它的取消照算，
+          不扣回、不重送 TICKET_READY，前端畫面不會因為哪一張紙先被拿走而重整；真的要重來就 reset。
+          紙留在候選清單裡（departed，不再追蹤位置），所以：
+            * 合併、取消的重算（readers/cancellations.py）、主位離開時的頂替都還算它
+            * 同一張被放回來：在原位就直接接回；換了位置會被當成新的候選送 OCR，讀出同一個單號、
+              又從沒跟它同時出現 → classify_candidate 判成「被移動」，位置接回、不加品項
+          以前（~2026-12-08）是扣回它的品項並重送 TICKET_READY。
         """
         for tray_id, tray in trays.items():
-            for et in tray.extra_tickets:
-                if not et.is_missing or et.has_notified_missing:
+            extras = [(TICKET_KIND, et) for et in tray.extra_tickets] + \
+                     [(STUB_KIND, es.item) for es in tray.extra_stubs]
+            for kind, et in extras:
+                if et.departed and not et.is_missing:
+                    et.departed = False
+                    logger.info(f"[tray_state_machine] tray={tray_id} 已合併的候選{KIND_LABEL[kind]} "
+                                f"{et.order_number} 回到畫面")
                     continue
-
-                et.has_notified_missing = True  # 讓 tracker 下一幀清掉這筆候選
-
-                if not et.is_ticket_merged or not et.contributed_display:
-                    continue  # 從沒合併成功過，沒有品項要扣
-
-                # 把「這張候選當初貢獻的顯示清單」現場展開回攤平清單
-                contributed_flat = []
-                for d in et.contributed_display:
-                    for item_name, count in d.items():
-                        contributed_flat.extend([item_name] * count)
-
-                # 攤平清單：用 Counter 精準扣除這張紙當初貢獻的數量，
-                # 避免誤扣其他張紙貢獻的同名品項
-                removed_counter = Counter(contributed_flat)
-                new_expected_items = []
-                for item in tray.expected_items:
-                    if removed_counter.get(item, 0) > 0:
-                        removed_counter[item] -= 1
-                        continue
-                    new_expected_items.append(item)
-                tray.expected_items = new_expected_items
-
-                # 顯示清單：用物件身份(id)精準移除當初 append 進去的那幾筆 dict，
-                # 不影響其他來源（同名但不同來源的品項不會被誤刪）
-                contributed_ids = {id(d) for d in et.contributed_display}
-                tray.expected_items_display = [
-                    d for d in tray.expected_items_display if id(d) not in contributed_ids
-                ]
-
-                # 組合假設：這張票已標記 has_notified_missing，重算時會自動被排除
-                self.requirements.recompute_expected_combos(tray)
-
-                logger.warning(
-                    f"[tray_state_machine] tray={tray_id} 候選 ticket 離開，"
-                    f"扣回當初合併的品項: {et.contributed_display}"
+                if not et.is_missing or et.has_notified_missing or et.departed:
+                    continue
+                if not et.is_ticket_merged:
+                    et.has_notified_missing = True  # 從沒算進訂單：讓 tracker 下一幀清掉這筆候選
+                    continue
+                et.departed = True
+                if kind != (tray.opened_by or TICKET_KIND):
+                    secondary.sec_log("讀取", f"候選{KIND_LABEL[kind]} {et.order_number} 離開畫面，"
+                                              f"副票照樣算它的內容")
+                    continue
+                logger.info(
+                    f"[tray_state_machine] tray={tray_id} 已合併的候選{KIND_LABEL[kind]} {et.order_number} 離開畫面："
+                    f"它的品項 / 取消照算，訂單不變、不重送 TICKET_READY（要重來請 reset）"
+                    f"｜解析={et.parsed_items}"
                 )
-
-                self.bus.publish_det_status({
-                    "tray_id": tray_id,
-                    "status": "TICKET_READY",
-                    "expected_items": tray.expected_items_display,
-                    "order_number": tray.order_number,
-                })
-
-                # 扣除後可能剛好湊滿核對數量，補一次 COMPLETED 判斷。
-                # 跟 resolve_wrong_item_removal 同一個理由用 confirmed_counts
-                # 而不是 checked_items：任一已達標品項剛好漏偵測，就會讓訂單
-                # 永久卡住。三條 TRAY_COMPLETED 路徑（一般完成 / 錯誤菜單移除 /
-                # 候選票離開）現在都用同一個來源，前端不會收到兩種語意的數量。
-                has_unresolved_wrong_item = any(blocks_completion(t) for t in tray.stickers)
-                if (tray.expected_items
-                        and tray.state != TrayState.COMPLETED
-                        and self.requirements.is_order_satisfied(tray, tray.confirmed_counts)
-                        and not has_unresolved_wrong_item):
-                    tray.state = TrayState.COMPLETED
-                    items_list = self.requirements.report_checked_items(tray)
-                    self.bus.publish_det_status({
-                        "tray_id": tray_id,
-                        "status": "TRAY_COMPLETED",
-                        "items": items_list
-                    })

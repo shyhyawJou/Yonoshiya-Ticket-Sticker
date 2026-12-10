@@ -93,12 +93,15 @@ class AxisCfg:
     # slots 仍是「哪些貼紙算這一軸」的完整定義（自動推導修飾列要用），兩者分開。
     removable: frozenset = frozenset()
     anchor: str = ANCHOR_ABOVE
-    # 被刪的那一份怎麼處理（menu_modifiers.yaml 的 show_removed: false / true / optional）
+    # 被刪的那一份怎麼處理（menu_modifiers.yaml 的 show_removed: false / true / optional / keep）
     #   show_removed=True      照樣送前端顯示、貼了算 OK，只是不算完成條件
     #   optional_removed=True  前端不列、不算完成條件，但貼了也收（不報錯誤品項）
-    #   兩者都 False           前端不列、不算完成條件，貼了報錯誤品項
+    #   keep_removed=True      根本不刪：修飾列照認，但不錨定、不扣，原本那一份照常顯示、
+    #                          照常是完成條件（沒貼就 NG）
+    #   三者都 False           前端不列、不算完成條件，貼了報錯誤品項
     show_removed: bool = False
     optional_removed: bool = False
+    keep_removed: bool = False
     # 錨不到時要不要回報（log WARNING + TICKET_READY 的 unattached_modifiers）。
     # 換湯錨不到代表傳票版面跟假設不同，要回報；持帰り列錨不到只是單純加點，不回報。
     report_unattached: bool = True
@@ -324,8 +327,15 @@ class ModifierKnowledge:
         cfg = self.axes.get(axis)
         return bool(cfg and cfg.optional_removed and not cfg.show_removed)
 
+    def keeps_removed(self, axis: str) -> bool:
+        """這一軸的修飾列根本不刪原本那一份嗎（show_removed: keep）"""
+        cfg = self.axes.get(axis)
+        return bool(cfg and cfg.keep_removed)
+
     def removed_mode(self, axis: str) -> str:
         """log 用：被刪的那一份怎麼處理"""
+        if self.keeps_removed(axis):
+            return "不刪（照常顯示、照常是完成條件）"
         if self.show_removed(axis):
             return "照樣顯示、不算完成條件"
         if self.optional_removed(axis):
@@ -587,6 +597,14 @@ def resolve_modifiers(
                 f"[ticket_modifiers] 修飾列 '{line.name}' 數量未確認，不套用替換"
             )
             continue
+        if know.keeps_removed(axis):
+            # show_removed: keep（2026-12-02 客戶確認換湯不扣原本的 みそ汁）：
+            # 修飾列自己照常展開（※変更しじみ 要核對），套餐的湯也照 menus_mapping 要，不錨定。
+            logger.info(
+                f"[ticket_modifiers] 修飾列 '{line.name}' x{line.quantity}（{know.axis_display(axis)}）"
+                "照常核對，不扣套餐原本的湯（show_removed: keep）"
+            )
+            continue
 
         mod = TicketModifier(
             kind=KIND_SUBSTITUTE,
@@ -812,7 +830,7 @@ def load_modifier_knowledge(
                 f"改用 {ANCHOR_ABOVE}（可用: {list(_ANCHOR_MODES)}）"
             )
             anchor = ANCHOR_ABOVE
-        shown, optional = _parse_show_removed(entry.get("show_removed", False), entry["name"])
+        shown, optional, keep = _parse_show_removed(entry.get("show_removed", False), entry["name"])
         axes.append(AxisCfg(
             name=str(entry["name"]),
             slots=slots,
@@ -821,6 +839,7 @@ def load_modifier_knowledge(
             anchor=anchor,
             show_removed=shown,
             optional_removed=optional,
+            keep_removed=keep,
         ))
 
     rules: List[SubstitutionRule] = []
@@ -859,26 +878,29 @@ def load_modifier_knowledge(
     return know
 
 
-def _parse_show_removed(value, axis_name) -> Tuple[bool, bool]:
-    """show_removed 的值 -> (show_removed, optional_removed)。
+def _parse_show_removed(value, axis_name) -> Tuple[bool, bool, bool]:
+    """show_removed 的值 -> (show_removed, optional_removed, keep_removed)。
 
     false / true 是 2026-10-28 起的寫法；optional（2026-11-10）是第三種：
     現場可能只貼變更湯、也可能連原本的 みそ汁 一起貼，前端只列變更湯，兩種貼法都 OK。
+    keep（2026-12-02）是第四種：客戶確認兩張都要貼，原本那一份不刪、沒貼就 NG。
     """
     if isinstance(value, str):
         v = value.strip().lower()
+        if v == "keep":
+            return False, False, True
         if v == "optional":
-            return False, True
+            return False, True, False
         if v in ("true", "yes", "on"):
-            return True, False
+            return True, False, False
         if v in ("false", "no", "off", ""):
-            return False, False
+            return False, False, False
         logger.warning(
             f"[ticket_modifiers] 軸 '{axis_name}' 的 show_removed={value!r} 不認得，當成 false"
-            "（可用: false / true / optional）"
+            "（可用: false / true / optional / keep）"
         )
-        return False, False
-    return bool(value), False
+        return False, False, False
+    return bool(value), False, False
 
 
 def _load_takeout(data: dict, norm) -> TakeoutCfg:

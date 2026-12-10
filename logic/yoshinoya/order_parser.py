@@ -10,6 +10,7 @@ from loguru import logger
 from rapidfuzz import fuzz, process
 
 from logic.menu_alias import FoldedMatcher
+from logic.readers.cancellations import to_cancel_qty
 from logic.text_utils import FuzzyMatcher
 from utils.skew_corrector import SkewCorrector
 from utils.quad_validator import validate_and_fix_boxes, find_angle_outliers
@@ -125,6 +126,17 @@ def find_menu_table_bottom(frame_crop: np.ndarray, skew: SkewCorrector, text_h: 
     return y, f"框線 (支持 {support}{'，橫線+直線下端' if has_h else '，直線下端'})"
 
 
+# 段落標題（跟 ticket_cv_assist 同一套）：rec 常把 ■■追加■■ 讀歪（「豚皿追力皿皿」），只認關鍵字。
+# ▲▲取消▲▲ 以下到下一個 ■■追加■■ 為止的品項是取消列，數量回傳負數（readers/cancellations.py 扣掉）
+_CANCEL_RE = re.compile(r"取\s*消")
+_SECTION_RE = re.compile(r"追|取\s*消")
+# 段落標題不會是菜名：比對分數到這裡以上的列照品項處理（菜單裡目前沒有含 追 / 取消 的傳票品名）
+_SECTION_MAX_MATCH = 90
+# 標題的字 rec 沒學過（▲▲取消▲▲ 讀成「4煮豚角鳥4」，再被模糊比對成 豚角煮定食 / 黒豚味噌重×4 /
+# ご飯増量×44 這種幽靈品項，2026-12-09），所以先看 det 框兩端的符號形狀（ticket_cv_layout.marker_kind），
+# 認不出才看字
+
+
 class OrderParser:
     def __init__(
         self,
@@ -156,6 +168,28 @@ class OrderParser:
             from logic.yoshinoya.ticket_cv_assist import CvAssist
             self.cv_assist = CvAssist(self.folded, self.menus_ticket, self.fuzzy_matcher, self.rec_pred)
         self.last_cv_result = None   # 最近一次 CV 輔助的結果（含版面），沒走 CV 時為 None
+        # 最近一次 parse() 用到的 CV 版面（crop 座標的線 / 框，見 CvAssist._overlay）；給畫面 overlay 用
+        self._cv_overlay = None
+
+    @staticmethod
+    def _row_marker(frame_crop, row, avg_h):
+        """legacy 的一列（det 框）兩端是不是段落標題的符號：("cancel" / "add" / None, 說明)。
+        用 det 框在 crop 上的外接矩形；is_flip 恆為 False（AsyncOCR 已經轉正）。"""
+        try:
+            from logic.yoshinoya.ticket_cv_layout import marker_kind
+            pts = np.concatenate([np.asarray(it['orig_box'], dtype=np.float32).reshape(-1, 2) for it in row])
+            x0, y0 = pts.min(0)
+            x1, y1 = pts.max(0)
+            gray = cv2.cvtColor(frame_crop, cv2.COLOR_BGR2GRAY) if frame_crop.ndim == 3 else frame_crop
+            return marker_kind(gray, x0 - 2, y0 - 2, x1 + 2, y1 + 2, max(4.0, float(avg_h)))
+        except Exception as e:   # 只是輔助，出錯照舊看字
+            logger.warning(f"[訂單解析] 段落標題符號判斷失敗（改看字）: {e!r}")
+            return None, ""
+
+    def pop_cv_overlay(self):
+        """取出最近一次 parse() 用到的 CV 版面（橘 = 版面、洋紅 = 補救），沒走 CV 為 None。取出後清空。"""
+        ov, self._cv_overlay = self._cv_overlay, None
+        return ov
 
     def pop_menu_bottom_line(self):
         """取出最近一次 parse() 的菜單區域下界 ((x0, y0), (x1, y1))，沒找到為 None。
@@ -178,6 +212,7 @@ class OrderParser:
         parsed_items: List[ParsedItem] = []
         order_number: Optional[str] = None
         self._menu_bottom_line = None
+        self._cv_overlay = None
         self.last_debug_rows = []
         self.last_cv_result = None
 
@@ -192,6 +227,7 @@ class OrderParser:
                 self.last_cv_result = res
                 self.last_debug_rows = res.debug_rows
                 self._menu_bottom_line = res.menu_bottom_line
+                self._cv_overlay = res.overlay
                 return res.items, res.order_number
         nn_x = None  # 擺正後的數量欄中心 X 座標
         nn_w = None  # 擺正後的數量欄寬度
@@ -448,6 +484,7 @@ class OrderParser:
         rows.sort(key=lambda r: float(np.mean([i['cy'] for i in r])), reverse=is_flip)
 
         # 4. 合併內容並與 menus_ticket 比對，進行三重機制判斷數量
+        cancelled = False   # 目前在 ▲▲取消▲▲ 段落裡
         for row in rows:
             row.sort(key=lambda x: x['cx'], reverse=is_flip)
             merged_text = "".join([item['text'] for item in row])
@@ -464,6 +501,21 @@ class OrderParser:
             )
 
             n_boxes = len(flip_dt)
+            marker, marker_note = None, ""
+            if matched_str is None or match_score < _SECTION_MAX_MATCH:
+                marker, marker_note = self._row_marker(frame_crop, row, avg_h)
+            if marker is not None or (_SECTION_RE.search(merged_text)
+                                      and (matched_str is None or match_score < _SECTION_MAX_MATCH)):
+                cancelled = (marker == "cancel") if marker is not None else bool(_CANCEL_RE.search(merged_text))
+                how = f"符號 {marker_note}" if marker is not None else f"字（{marker_note or '-'}）"
+                logger.info(f"[訂單解析] 段落標題「{merged_text}」（{how}）：以下品項"
+                            + ("在取消段落（從訂單扣掉）" if cancelled else "回到一般品項"))
+                self.last_debug_rows.append({
+                    "raw": merged_text, "name": None, "score": 0.0, "qty": None, "qty_src": "",
+                    "status": "段落標題",
+                    "box_idx": [(n_boxes - 1 - it['idx']) if is_flip else it['idx'] for it in row],
+                })
+                continue
             dbg_row = {
                 "raw": merged_text,
                 "name": matched_str,
@@ -579,7 +631,11 @@ class OrderParser:
                         f"'{matched_str}' (score={match_score:.1f}) ... "
                         f"數量: {match_num} (來源={qty_source or '無，預設1'})"
                     )
-                    dbg_row.update(status="ok", qty=match_num, qty_src=qty_source or "無，預設1")
+                    dbg_row.update(status="ok", qty=match_num,
+                                   qty_src=(qty_source or "無，預設1") + ("；取消段落" if cancelled else ""))
+                    if cancelled:
+                        match_num = to_cancel_qty(match_num, f"[訂單解析] 取消列 {matched_str}")
+                        logger.info(f"[訂單解析] {matched_str}×{-match_num} 在取消段落 → 從訂單扣掉")
                     parsed_items.append((matched_str, match_num))
 
         logger.info(f"[訂單解析結果]: {parsed_items}, 編號: {order_number}")

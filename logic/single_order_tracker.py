@@ -9,6 +9,7 @@ from loguru import logger
 from logic.geometry import iou_poly_poly, is_center_in_polygon, PolygonXYXY, get_polygon_centroid, center_shift_ratio
 from logic.models import Stub, Tray, TrackedItem, TrayState, note_seen_together
 from logic.known_class_items import STABLE_CONFIRM_CLASSES
+from logic.readers.cancellations import paper_contributes
 from logic.sticker_pending_buffer import StickerPendingBuffer
 
 from utils.clip_video import get_now_iso_str
@@ -144,11 +145,12 @@ class SingleOrderTracker:
             self._ticket_clear_count = 0
             logger.info(f"[order_timeout] 恢復接單（{reason}）")
 
-    def _apply_ticket_hold(self, ticket_dets: list) -> list:
-        """閘門關著時吞掉這一幀的傳票偵測，並計算 ROI 已連續淨空幾幀"""
+    def _apply_ticket_hold(self, ticket_dets: list, stub_dets: Optional[list] = None):
+        """閘門關著時吞掉這一幀的傳票/小傳票偵測，並計算 ROI 已連續淨空幾幀"""
         if not self._holding_tickets:
-            return ticket_dets
-        if ticket_dets:
+            return (ticket_dets, stub_dets) if stub_dets is not None else ticket_dets
+        has_any = bool(ticket_dets) or bool(stub_dets)
+        if has_any:
             self._ticket_clear_count = 0
         else:
             self._ticket_clear_count += 1
@@ -156,7 +158,7 @@ class SingleOrderTracker:
                 self._release_ticket_hold(
                     reason=f"ROI 內傳票已連續消失 {self._ticket_clear_count} 幀"
                 )
-        return []
+        return ([], []) if stub_dets is not None else []
 
     def _publish_reset_status(self):
         # ts_utc = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime())
@@ -239,31 +241,35 @@ class SingleOrderTracker:
     # ------------------------------------------------------------
     # 判斷是否要重製的方法
     # ------------------------------------------------------------
-    def _check_finalize_ticket_leave(self, tray: Tray, ticket_dets: list, ticket_mat_dets: list) -> bool:
-        """舊邏輯:ticket 連續 missing 超過門檻視為離開"""
-        if tray.ticket is not None and tray.ticket.missing_count > 0:
-            ticket_left = tray.ticket.missing_count > self.ticket_leave_frame
-        else:
-            ticket_left = False
+    def _check_finalize_ticket_leave(self, tray: Tray, ticket_dets: list, ticket_mat_dets: list, stub_dets: list = None) -> bool:
+        """傳票（含主票與小傳票）連續 missing 超過門檻視為離開"""
+        active_tickets = []
+        if tray.ticket is not None:
+            active_tickets.append(tray.ticket)
+        if tray.stub is not None:
+            active_tickets.append(tray.stub.item)
+        ticket_left = bool(active_tickets) and all(
+            t.missing_count > self.ticket_leave_frame for t in active_tickets
+        )
         if ticket_left:
-            logger.warning(f'傳票消失超過 {self.ticket_leave_frame} 幀, 觸發結束 !')
+            logger.warning(f"傳票消失超過 {self.ticket_leave_frame} 幀, 觸發結束 !")
         return ticket_left
 
-    def _check_finalize_ticket_mat(self, tray: Tray, ticket_dets: list, ticket_mat_dets: list) -> bool:
+    def _check_finalize_ticket_mat(self, tray: Tray, ticket_dets: list, ticket_mat_dets: list, stub_dets: list = None) -> bool:
         """
         新邏輯:用 ticket_mat 完整露出與否判斷一輪訂單是否真的結束,
         避免核對過程中人手遮擋 ticket 造成誤判。
 
         狀態機:
           idle(order_session_active=False)
-            -> mat 不可見 且 ROI 內有 ticket -> 進入 active
+            -> mat 不可見 且 ROI 內有 ticket/stub -> 進入 active
           active(order_session_active=True)
-            -> mat 連續 N 幀重新完整可見 且 ROI 內已無 ticket -> 觸發一次收尾, 回到 idle
+            -> mat 連續 N 幀重新完整可見 且 ROI 內已無 ticket/stub -> 觸發一次收尾, 回到 idle
 
         idle 狀態下絕不觸發收尾, 避免反覆誤清空造成當掉。
         """
         mat_visible_now = len(ticket_mat_dets) > 0
-        ticket_present_now = len(ticket_dets) > 0
+        ticket_present_now = (len(ticket_dets) > 0) or (len(stub_dets or []) > 0)
 
         if mat_visible_now:
             tray.ticket_mat_stable_frames += 1
@@ -273,13 +279,13 @@ class SingleOrderTracker:
         if not tray.order_session_active:
             if not mat_visible_now and ticket_present_now:
                 tray.order_session_active = True
-                logger.info(f"[ticket_mat] tray={tray.id} mat 被遮擋且偵測到 ticket, 訂單流程開始")
+                logger.info(f"[ticket_mat] tray={tray.id} mat 被遮擋且偵測到傳票(ticket/stub), 訂單流程開始")
             return False
 
         if tray.ticket_mat_stable_frames >= self.ticket_mat_confirm_frames and not ticket_present_now:
             logger.warning(
                 f"[ticket_mat] tray={tray.id} mat 連續 {tray.ticket_mat_stable_frames} 幀重新完整露出, "
-                f"且 ROI 內無殘留 ticket, 觸發結束!"
+                f"且 ROI 內無殘留傳票(ticket/stub), 觸發結束!"
             )
             tray.order_session_active = False
             tray.ticket_mat_stable_frames = 0
@@ -330,7 +336,10 @@ class SingleOrderTracker:
         if self.tray_id not in self.trays:
             self._create_tray()
         tray = self.trays[self.tray_id]
-        ticket_dets = self._apply_ticket_hold(self._filter_ticket_dets(ticket_dets))
+        ticket_dets, stub_dets = self._apply_ticket_hold(
+            self._filter_ticket_dets(ticket_dets),
+            self._filter_stub_dets(stub_dets or []),
+        )
         ticket_mat_dets = self._filter_ticket_mat_dets(ticket_mat_dets or [])
         # --- ticket ---
         primary_seen_this_frame = False
@@ -361,12 +370,15 @@ class SingleOrderTracker:
                 best_et.bbox = t_rect
                 best_et.xywhr = t_xywhr
                 best_et.missing_count = 0
+                best_et.is_missing = False   # 已合併的紙離開後會留在清單裡（departed），放回原位要接得回來
                 matched_extra_tickets.add(id(best_et))
                 continue
 
             if tray.ticket is None:
+                was_empty = (tray.stub is None)
                 tray.ticket = TrackedItem(bbox=t_rect, xywhr=t_xywhr)
-                self._publish_new_order_detected()
+                if was_empty:
+                    self._publish_new_order_detected()
                 primary_seen_this_frame = True
             else:
                 new_et = TrackedItem(bbox=t_rect, xywhr=t_xywhr)
@@ -406,7 +418,7 @@ class SingleOrderTracker:
                 # 之後才能:
                 #   1) 真的消失時，正確扣回這份貢獻
                 #   2) 重新出現時，被辨識成「已處理過」而不會重新送 OCR、重複疊加
-                if old_primary.contributed_display:
+                if paper_contributes(old_primary):   # 只有取消列的紙展開是空的，但它扣了別張的品項
                     old_primary.is_ticket_merged = True
                     tray.extra_tickets.append(old_primary)
 
@@ -493,66 +505,138 @@ class SingleOrderTracker:
             if not (ts.is_missing and ts.has_notified_missing)
         ]
         
-        # --- stub（客戶聯 small_order_ticket，一筆訂單最多一張，與主 ticket 獨立追蹤）---
-        self._update_stub(tray, self._filter_stub_dets(stub_dets or []))
+        # --- stub（客戶聯 small_order_ticket：主位 + 候選，與大傳票獨立追蹤）---
+        self._update_stub(tray, stub_dets)
 
         # ------------------------------------------------------------
         # 收尾觸發:判斷方法可透過 finalize_mode 抽換("ticket_leave" / "ticket_mat"),
         # 不管哪種方法, 觸發後對外的訊號都一樣是 tray.missing_count = tray_missing_frame + 1,
         # 下游 LogicEngine._finalize_missing_trays 完全不用改。
         # ------------------------------------------------------------
-        finalize_triggered = self._finalize_checker(tray, ticket_dets, ticket_mat_dets)
+        finalize_triggered = self._finalize_checker(tray, ticket_dets, ticket_mat_dets, stub_dets)
         if finalize_triggered:
             tray.missing_count = self.tray_missing_frame + 1
         else:
             tray.missing_count = 0
     
+    # 小傳票框跟前一幀配對的 IoU 門檻（大傳票是 0.4；小傳票小、框比較會跳）
+    STUB_MATCH_IOU = 0.25
+
+    def _new_stub(self, d) -> Stub:
+        return Stub(item=TrackedItem(
+            bbox=d.xyxy,
+            xywhr=d.xywhr,
+            cls_name=getattr(d, "cls_name", "small_order_ticket"),
+        ))
+
     def _update_stub(self, tray: Tray, stub_dets: list) -> None:
-        if stub_dets:
-            d = stub_dets[0]
-            if tray.stub is not None and len(stub_dets) > 1:
-                best_d = max(stub_dets, key=lambda cand: iou_poly_poly(cand.xyxy, tray.stub.item.bbox))
-                if iou_poly_poly(best_d.xyxy, tray.stub.item.bbox) > 0.25:
-                    d = best_d
+        """小傳票：主位（tray.stub）+ 候選（tray.extra_stubs），追蹤方式跟上面的大傳票相同。
 
+        候選小傳票讀出單號後怎麼判斷（別筆訂單 / 被移動 / 另一張紙）在 readers/candidates.py，
+        大小傳票共用；這裡只負責配對位置、記錄「同一幀一起出現過」（seen_with）、離開計數。
+        """
+        primary_seen = False
+        matched_extra = set()   # 本幀有配到的候選小傳票 id()
+        unmatched = []
+
+        for d in stub_dets:
             s_rect, s_xywhr = d.xyxy, d.xywhr
-            if tray.stub is None:
-                tray.stub = Stub(
-                    item=TrackedItem(
-                        bbox=s_rect,
-                        xywhr=s_xywhr,
-                        cls_name=getattr(d, "cls_name", "small_order_ticket"),
-                    )
-                )
-                return
-
-            cur = tray.stub.item
-            if iou_poly_poly(s_rect, cur.bbox) > 0.25:
+            if (tray.stub is not None and not primary_seen
+                    and iou_poly_poly(s_rect, tray.stub.item.bbox) > self.STUB_MATCH_IOU):
+                cur = tray.stub.item
                 self._advance_stable(cur, s_rect, "stub")
-                cur.bbox = s_rect
-                cur.xywhr = s_xywhr
+                cur.bbox, cur.xywhr = s_rect, s_xywhr
                 cur.missing_count = 0
                 cur.is_missing = False
-                return
+                primary_seen = True
+                continue
 
-            # 位置明顯不同且原本尚未鎖定結果、也沒在跑 OCR，換成新的 stub
-            if tray.stub.result is None and not cur.is_ocr_busy:
-                tray.stub = Stub(
-                    item=TrackedItem(
-                        bbox=s_rect,
-                        xywhr=s_xywhr,
-                        cls_name=getattr(d, "cls_name", "small_order_ticket"),
-                    )
+            best_iou, best = 0.0, None
+            for es in tray.extra_stubs:
+                if id(es) in matched_extra:
+                    continue
+                val = iou_poly_poly(s_rect, es.item.bbox)
+                if val > best_iou:
+                    best_iou, best = val, es
+            if best is not None and best_iou > self.STUB_MATCH_IOU:
+                it = best.item
+                self._advance_stable(it, s_rect, "extra_stub")
+                it.bbox, it.xywhr = s_rect, s_xywhr
+                it.missing_count = 0
+                it.is_missing = False
+                matched_extra.add(id(best))
+                continue
+            unmatched.append(d)
+
+        for d in unmatched:
+            if tray.stub is None:
+                was_empty = tray.ticket is None
+                tray.stub = self._new_stub(d)
+                primary_seen = True
+                if was_empty:
+                    self._publish_new_order_detected()
+            elif (not primary_seen and tray.stub.result is None
+                    and not tray.stub.item.is_ocr_busy and not tray.stub.item.is_checked):
+                # 主位那張還沒讀出內容就換了位置：直接搬到新位置重新累積（同一張被移動）
+                tray.stub = self._new_stub(d)
+                primary_seen = True
+            else:
+                es = self._new_stub(d)
+                tray.extra_stubs.append(es)
+                matched_extra.add(id(es))
+                logger.info("[single_order] 偵測到另一張小傳票，開始追蹤穩定度")
+
+        # --- 記錄這一幀「同時被看到」的小傳票（分辨「另一張」與「被移動」，見 readers/candidates.py）---
+        seen_now = [es.item for es in tray.extra_stubs if id(es) in matched_extra]
+        if primary_seen and tray.stub is not None:
+            seen_now.append(tray.stub.item)
+        note_seen_together(seen_now)
+
+        # --- 主位小傳票本幀沒看到 ---
+        if tray.stub is not None and not primary_seen:
+            promote = None
+            # ticket mat mode 不需要考慮主副的問題（跟大傳票一樣），收尾交給 mat
+            if self.finalize_mode != "ticket_mat":
+                promote = next(
+                    (es for es in tray.extra_stubs if es.item.is_ticket_merged and id(es) in matched_extra),
+                    None,
                 )
-            return
+            if promote is not None:
+                logger.info("[single_order] 主位小傳票消失，改以已確認同單號的另一張小傳票接手追蹤")
+                old_primary = tray.stub
+                tray.extra_stubs.remove(promote)
+                tray.stub = promote
+                # 舊主位降級成候選繼續追蹤（同大傳票）：它的貢獻還在訂單裡，離開時才扣得回來
+                if paper_contributes(old_primary.item):
+                    old_primary.item.is_ticket_merged = True
+                    tray.extra_stubs.append(old_primary)
+            else:
+                cur = tray.stub.item
+                if not cur.is_checked and not cur.is_ocr_busy:
+                    cur.stable_frames = 0
+                if not cur.is_ocr_busy:
+                    cur.missing_count += 1
+                if tray.stub.result is None and cur.missing_count > self.sticker_missing_frame:
+                    # 還沒讀出內容就離開：放掉主位；有還沒讀過的候選就讓它遞補
+                    tray.stub = None
+                    waiting = next((es for es in tray.extra_stubs if not es.item.is_ticket_merged), None)
+                    if waiting is not None:
+                        tray.extra_stubs.remove(waiting)
+                        tray.stub = waiting
 
-        if tray.stub is None:
-            return
+        # --- 其餘候選小傳票本幀沒被匹配到 ---
+        suspend_ticket_leave = self._is_ticket_leave_detection_suspended(tray)
+        for es in tray.extra_stubs:
+            if id(es) in matched_extra:
+                continue
+            it = es.item
+            if not it.is_ocr_busy:
+                it.stable_frames = 0
+                it.missing_count += 1
+            if not suspend_ticket_leave and it.missing_count > self.sticker_missing_frame:
+                it.is_missing = True   # 標記「真的離開」，TrayStateMachine.resolve_missing_extra_tickets 收尾
 
-        cur = tray.stub.item
-        if not cur.is_checked and not cur.is_ocr_busy:
-            cur.stable_frames = 0
-        if not cur.is_ocr_busy:
-            cur.missing_count += 1
-        if tray.stub.result is None and cur.missing_count > self.sticker_missing_frame:
-            tray.stub = None
+        tray.extra_stubs = [
+            es for es in tray.extra_stubs
+            if not (es.item.is_missing and es.item.has_notified_missing)   # 兩段式收尾
+        ]

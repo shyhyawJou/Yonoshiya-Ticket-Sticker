@@ -382,6 +382,11 @@ class TrayTracker:
                         cls_name=getattr(d, "cls_name", "small_order_ticket"),
                     )
                 )
+            elif tray.stub.result is not None:
+                cur.bbox = s_rect
+                cur.xywhr = s_xywhr
+                cur.missing_count = 0
+                cur.is_missing = False
             return
 
         if tray.stub is None:

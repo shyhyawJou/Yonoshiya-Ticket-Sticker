@@ -1,14 +1,19 @@
 # ==============================================================================
 # 吉野家 客戶聯小票（stub / small_order_ticket）解析與設定
 # ==============================================================================
-enabled: false
+# 2026-12-09 起 repo 預設打開（這版開始上線使用）。這個檔不像 config.yaml 會被保留，更新程式就是 repo 的值
+enabled: true
 
 # MMR 物件偵測類別名稱（對應 classes.yaml 中 id=9 的 small_order_ticket）
 class_name: "small_order_ticket"
 
 # 追蹤與 OCR 重試設定
-stable_frames: 2          # 靜止幾幀才送 OCR
-max_attempts: 3           # 解析失敗最多重送幾次 OCR
+stable_frames: 5          # 靜止幾幀才送 OCR
+max_attempts: 2           # 解析失敗最多重送幾次 OCR
+
+# 臨時 demo 開關（預設 false）：true = 小傳票開的單只解析、送 TICKET_READY 給前端，
+# 之後不讀貼紙 / 醬料包、不比對、不讀副票，抽走小傳票就照常收單清空。大傳票開的單不受影響。
+display_only: false
 
 # MMR 階段 CV 補強設定（stub_cv_det.enhance_stub_detections）
 mmr_cv_enhance:
@@ -63,7 +68,27 @@ layout:
     "5677": "9677"
     "9948": "9748"
 
-  # 標準菜單名稱對應 4 碼 POS 代碼（當 4 碼 POS 被黑塊遮擋或模糊時，依匹配到的品名補齊 POS 碼）
+  # POS 模糊容錯與品名反查開關設定
+  enable_pos_fuzzy: false             # 當 4 碼 POS 不在合法清單時，是否依易混字加權距離修正
+  pos_max_weighted_dist: 0.85        # 易混字加權距離門檻
+  # POS 第二意見（stub_parser._check_pos / stub_pos_reader.py，2026-12-04）：POS 跟品名對不上、POS 是補出來的、
+  # 或 det 框從 TO 開始的列，把 POS 那一段單獨重讀，在差一碼以內的合法 POS 裡比像素分數
+  pos_reread:
+    enabled: true
+    agree: 70        # 品名跟 POS 的菜名相似度 >= 這個 = 對得上（不重讀）
+    nominate: 85     # （log 用）品名跟候選 POS 的菜名相似度 >= 這個才列為品名提名
+    margin: 3.0      # 第一名比第二名高多少 log 機率才採用；不到 = POS 存疑，還有讀取次數就換一幀重讀
+  # 數量欄補救（stub_qty_reader.py，2026-12-04）：整張轉正、全部列一起投票找數量欄，det 漏框的列在欄上重讀
+  qty_rescue:
+    enabled: true    # false = 舊的「最右邊墨跡」補救
+    margin: 3.0      # 數量重讀第一名比第二名高多少才採用；不到 = 數量存疑（換一幀重讀）
+  # 單號（stub_ticket_no.py，2026-12-04）：表頭右側 CV 補讀 / 跟 det 交叉確認，不一致或讀不到 = 單號存疑（換一幀重讀）
+  ticket_no_rescue:
+    enabled: true
+  enable_pos_lookup: false           # 開關 1 (方案 A)：當 OCR 沒讀到 4 碼 POS 時，是否允許由品名反查補齊 POS 碼（預設關閉）
+  enable_custom_pos_lookup: false    # 開關 2 (方案 B)：是否啟用下方 pos_lookup 手動覆寫表（預設關閉，僅用 menus_mapping.yaml 的 small_order_ticket）
+
+  # 標準菜單名稱對應 4 碼 POS 代碼（僅在 enable_custom_pos_lookup: true 時生效）
   pos_lookup:
     "みそ汁": "5996"
     "お新香": "5991"

@@ -42,16 +42,18 @@ class AsyncFrameWriter:
         self._thread = threading.Thread(target=self._worker, daemon=True)
         self._thread.start()
 
-    def save(self, frame, save_dir: Path, folder_name: str, tag: str = "") -> Optional[str]:
+    def save(self, frame, save_dir: Path, folder_name: str, tag: str = "", ts: Optional[float] = None) -> Optional[str]:
         """
         非阻塞。frame 必須先 copy()，因為主迴圈的 buffer 可能馬上被下一幀覆寫。
         timestamp 在這裡（呼叫當下）產生，才能反映真正拍攝的時間，
         而不是背景執行緒實際寫檔的時間（queue 若有堆積，兩者可能差好幾百毫秒）。
+        ts：這張圖的取像時間（time.time()）。存的不是當下這一幀時要給 —— 挑幀挑中的那一幀
+        （logic/frame_quality.py）可能是好幾幀之前拍的，檔名要寫它拍下的時間。
 
         tag：這張圖為什麼存，會成為檔名後綴（見 frame_filename）。
         回傳預定的檔名；佇列已滿被丟棄時回傳 None。丟棄的行為與計數、警告完全沒變，只是把結果回報給呼叫端。
         """
-        current_time = time.time()
+        current_time = time.time() if ts is None else float(ts)
         try:
             self._queue.put_nowait((frame, save_dir, folder_name, current_time, tag))
         except queue.Full:

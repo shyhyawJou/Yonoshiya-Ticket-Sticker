@@ -8,6 +8,7 @@ rclone.conf
 .gitignoreE
 說明.md
 yoshinoya_MQTT.md
+z*
 
 # 目錄
 **/__pycache__

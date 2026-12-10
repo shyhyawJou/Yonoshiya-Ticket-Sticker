@@ -814,6 +814,13 @@ class PeriodicClipRecorder:
                      11點~12點、12點~13點分別各錄成一支檔案。
         """
         self.clip = clip
+        self.set_periods(periods)
+
+    def set_periods(self, periods: list[tuple[int, int]]) -> None:
+        """換一組時段（時段由 config.yaml 決定，config 載入後才知道）。
+
+        正在錄的那一段會在下一次 feed() 收尾，再依新時段決定要不要開新的一段。
+        """
         self.periods = [set(range(s, e)) for s, e in periods]
         self._current_period_idx = _UNSET
 

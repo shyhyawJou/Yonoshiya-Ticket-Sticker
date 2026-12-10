@@ -22,14 +22,15 @@ readers/date_label.py
        模板沒對到的照一般貼紙比對（讀不出菜名就是 Unknown，不擋完成）。
        關掉 = 舊行為：模板分數不到門檻時 CV 不參與，結果跟只用 det 一樣。
 
-判定之後怎麼核對在 readers/sticker.py（StickerReader.apply_date_label）。沙拉品項分兩種
-（2026-11-16 chris.fan 說明現場）：
-  原味（item，サラダ）  日期標籤本身就是它的貼紙，可能只有日期標籤、也可能另有一般貼紙：
-                        任一張都能代表那份サラダ，另一張進來就跟它成組、不重複計數（v3.4.1 起）
-  口味（salad_items）   ポテトサラダ 等一定有完整名稱的一般貼紙，日期標籤是附屬的、不一定有：
-                        日期標籤不能代替它，只能跟它的一般貼紙成組；一般貼紙還沒到就先收著（不計數、不報錯）
+判定之後怎麼核對在 readers/sticker.py（StickerReader.apply_date_label），需求怎麼展開在
+logic/order_requirements.py（OrderRequirements._add_salad_label）。2026-12-02 客戶確認：
+**每一份沙拉都一定要貼日期標籤**，少一張就 NG。日期標籤是獨立的品項 label_item
+（サラダ(消費期限)），每份沙拉要一張：
+  原味（item，サラダ）  日期標籤本身就是它的貼紙：前端那一行換成 label_item，
+                        サラダ 一般貼紙貼了也收、不算完成條件
+  口味（salad_items）   ポテトサラダ 等照常要完整名稱的貼紙，另外多一行 label_item
 口味的清單由菜單推導：貼紙名稱含 salad_items.contain、排除 exclude 與 item。
-日期時間只印 log（[沙拉日期]），CSV 不動。
+日期時間只印 log（[沙拉日期]），CSV 只會出現 label_item 這個品名、不含日期。
 
 品名小字（サラダ）比日期時間的字小，常被 ocr_engine 的 _filter_sticker_boxes 濾掉，
 所以品項不靠讀它：目前只有サラダ會印日期標籤，品項直接取設定的 item。
@@ -60,7 +61,8 @@ _OTHER_MENU_SCORE = 60   # 跟 StickerMatcher 採用比對結果的門檻一致
 @dataclass
 class DateLabelConfig:
     enabled: bool = False
-    item: str = "サラダ"     # 這張標籤代表的品項（貼紙上的名稱）
+    item: str = "サラダ"     # 原味沙拉的貼紙名稱（標籤上印的品名，要在 menus_mapping.yaml 的 sub_items 裡）
+    label_item: str = "サラダ(消費期限)"   # 日期標籤本身的品項名稱（前端 / CSV 顯示，不在菜單裡）
     cv: LabelCvConfig = field(default_factory=LabelCvConfig)
     folder: Optional[str] = None   # label.yaml 所在資料夾（參考圖也在這裡）
     require_template: bool = True  # 模板沒對到就不是日期標籤（見檔頭）
@@ -77,6 +79,7 @@ class DateLabelConfig:
             raw = yaml.safe_load(f) or {}
         salad = raw.get("salad_items") or {}
         return cls(enabled=bool(raw.get("enabled", False)), item=str(raw.get("item") or cls.item),
+                   label_item=str(raw.get("label_item") or cls.label_item),
                    cv=LabelCvConfig.from_dict(raw.get("cv")), folder=os.path.dirname(os.path.abspath(path)),
                    require_template=bool(raw.get("require_template", cls.require_template)),
                    salad_contain=str(salad.get("contain") or ""),
@@ -127,6 +130,7 @@ class DateLabelReader:
     def __init__(self, cfg: DateLabelConfig, sticker_matcher, rec_pred=None):
         self.cfg = cfg
         self.item = cfg.item
+        self.label_item = cfg.label_item
         self.sticker_matcher = sticker_matcher
         known = sticker_matcher.vocab_sticker or sticker_matcher.menus_sticker or []
         if self.item not in known:
@@ -138,10 +142,13 @@ class DateLabelReader:
             name for name in known
             if contain and contain in _clean(name) and _clean(name) not in exclude and name != self.item
         )
-        # 所有沙拉品項（日期標籤可以跟哪些一般貼紙成組）
+        if self.label_item in known:
+            logger.warning(f"[沙拉日期] label.yaml 的 label_item '{self.label_item}' 跟貼紙菜單撞名，"
+                           "一般貼紙讀到這個名稱也會被當成日期標籤")
+        # 所有沙拉品項（每一份都要一張日期標籤）
         self.items = frozenset({self.item}) | self.flavored
         if contain:
-            logger.info(f"[沙拉日期] 口味沙拉（日期標籤只能跟它的一般貼紙成組，不能代替）{len(self.flavored)} 種："
+            logger.info(f"[沙拉日期] 口味沙拉（完整名稱貼紙 + 日期標籤都要）{len(self.flavored)} 種："
                         f"{sorted(self.flavored)}（貼紙名稱含 '{cfg.salad_contain}'，排除 {list(cfg.salad_exclude)}）")
         self.cv: Optional[LabelTemplate] = None
         self.require_template = cfg.require_template
@@ -153,7 +160,7 @@ class DateLabelReader:
                 self.cv = None
         elif self.require_template:
             logger.warning("[沙拉日期] require_template 開著但 cv 關閉，日期標籤一律判定不了（照一般貼紙比對）")
-        logger.info(f"[沙拉日期] 日期標籤已啟用：代表品項 '{self.item}'，參考圖輔助 "
+        logger.info(f"[沙拉日期] 日期標籤已啟用：每份沙拉要一張 '{self.label_item}'（原味 '{self.item}' 的一般貼紙可不貼），參考圖輔助 "
                     f"{'開' if self.cv else '關'}，"
                     f"{'一定要模板對到' if self.require_template else '模板沒對到時只靠 det 也算'}（日期時間只印 log）")
 

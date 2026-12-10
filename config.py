@@ -122,9 +122,74 @@ class ClassInfo:
 
 @dataclass
 class MappingCasesCfg:
-    """組合品項拆分規則：當 OCR 辨識到此品項名稱時，展開為子品項清單"""
+    """大傳票（order_ticket）組合品項拆分規則：當 OCR 辨識到此品項名稱時，展開為子品項清單"""
     name: str
     sub_items: List[str]
+
+
+@dataclass
+class SmallOrderTicketCfg:
+    """小傳票（small_order_ticket）POS 代碼與品名、貼紙對應規則"""
+    pos_code: str
+    name: str
+    sub_items: List[str]
+
+
+def format_pos_code_str(raw_pos: Any) -> Optional[str]:
+    """將原始 POS 代碼正規化為固定 4 碼字串（如 '00001007' -> '1007'、'00000107' -> '0107'）。"""
+    if raw_pos is None:
+        return None
+    import unicodedata
+    s = unicodedata.normalize("NFKC", str(raw_pos)).strip()
+    if not s:
+        return None
+    digits = "".join(ch for ch in s if ch.isdigit())
+    if not digits:
+        return None
+    stripped = digits.lstrip("0")
+    if len(digits) >= 4:
+        return digits[-4:]
+    return stripped.zfill(4)[-4:] if stripped else None
+
+
+# menus_mapping.yaml 的頂層區塊名稱就是偵測器的類別名稱（classes.yaml 的 name），
+# 跟程式其他地方一樣用名稱對應，不用類別 id：id 是模型的輸出順序，各品牌的 classes.yaml 不一樣
+# （suzumo 的 id 1 是 ginger），寫死 id 換模型或換品牌時會悄悄對到別的類別。
+ORDER_TICKET_MENU_KEY = "order_ticket"
+SMALL_ORDER_TICKET_MENU_KEY = "small_order_ticket"
+
+
+def load_order_ticket_menu(raw_yaml: Optional[dict]) -> List[MappingCasesCfg]:
+    """讀 menus_mapping.yaml 的 order_ticket 區塊（大傳票菜名 → 貼紙）。缺這個區塊就報錯。"""
+    rows = raw_yaml.get(ORDER_TICKET_MENU_KEY) if isinstance(raw_yaml, dict) else None
+    if not isinstance(rows, list):
+        raise ValueError(f"menus_mapping.yaml '{ORDER_TICKET_MENU_KEY}' must be a list")
+    return [
+        MappingCasesCfg(
+            name=str(mc["name"]),
+            sub_items=[str(s) for s in (mc.get("sub_items") or [])],
+        )
+        for mc in rows
+        if isinstance(mc, dict) and "name" in mc
+    ]
+
+
+def load_small_order_ticket_menu(raw_yaml: Optional[dict]) -> List[SmallOrderTicketCfg]:
+    """讀 menus_mapping.yaml 的 small_order_ticket 區塊（小傳票 POS 對照）。沒有這個區塊 = 空清單。"""
+    rows = (raw_yaml.get(SMALL_ORDER_TICKET_MENU_KEY) if isinstance(raw_yaml, dict) else None) or []
+    if not isinstance(rows, list):
+        return []
+    out: List[SmallOrderTicketCfg] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        pos_code = format_pos_code_str(row.get("pos_code"))
+        name = str(row.get("name") or "").strip()
+        if not pos_code or not name:
+            continue
+        sub_items = [str(s).strip() for s in (row.get("sub_items") or []) if str(s).strip()]
+        out.append(SmallOrderTicketCfg(pos_code=pos_code, name=name, sub_items=sub_items))
+    return out
 
 @dataclass
 class AutoRoiCfg:
@@ -280,18 +345,88 @@ class OrderPhotoCfg:
                     傳票確認（TICKET_READY）當下 <時間>_No<單號>-start.jpg、
                     最終狀態那一刻 <時間>_No<單號>-final-<OK|NG|NGtoOK>.jpg
                     （OK / NGtoOK = 完成後 completed_delay_ms；NG = 收尾當下）。
-    ui_screenshot:  拍最終照時同時請 App 截一張 UI 畫面（ocr/v1/app/cmd/screenshot，
-                    App 自己存檔、上傳 Dashboard）。App 版本不支援時這個指令沒人收，不影響辨識。
+    ui_screenshot:  拍最終照時同時請 App 截一張 UI 畫面（ocr/v1/app/cmd/screenshot，帶
+                    {"order_number", "start_time"}（= CSV 的 start_time），單號空的送 {}；App 自己存檔，
+                    並上傳到 Dashboard 該筆訂單的相簿）。App 版本不支援時這個指令沒人收，不影響辨識。
     completed_delay_ms: 訂單完成（TRAY_COMPLETED）後等幾毫秒才拍。App 收到狀態要一點時間重畫，
                     馬上截會截到切換中的畫面（2026-11-09 實測 0 ms 截到「OK」但底色還是紅的）。
     hold_events_ms: NG 收尾時送出截圖指令後，重置事件（TRAY_RESET / WAITING_TICKET /
                     TRAY_REMOVED）延後幾毫秒才發，讓 App 先截到最終狀態、再清畫面。
                     App 收到指令約 40 ms 就截圖（2026-11-09 實驗機實測）。0 = 不延後。
+    wrong_item_screenshot: 錯誤品項的最高張數（Tray.wrong_counts，CSV 的 wrong_item）往上加時，
+                    也請 App 截一次 UI（App 這時跳錯誤 pop-up）。只截 UI、不另存高清（錯誤貼紙送 OCR
+                    那一幀已經存成 _sticker.jpg）。同一張貼紙遮住再出現、移動不會加，所以不會重複截；
+                    Unknown 不算。要 ui_screenshot 也開才有作用。
+    wrong_item_delay_ms: 錯誤品項成立後等幾毫秒才截（App 收到 WRONG_ITEM_DETECTED 要時間跳出 pop-up）。
+                    期間同一筆訂單又有錯誤品項增加，併成同一張。
+    hd_to_album:    開始 / 最終兩張高清圖存好後送 ocr/v1/app/cmd/order_image（檔案路徑 + 單號 + start_time），
+                    請 App 傳進 Dashboard 該筆訂單的相簿（上傳 API v1.4.0 §8）。不受 ui_screenshot 影響。
+                    單號是空的不送。凌晨 aibox_uploader 照樣上傳 full_screen/，App 只讀不刪。舊版 App 會忽略這個指令。
+    max_ui_screenshots: 一筆訂單最多請 App 截幾張 UI（錯誤品項 + 最終加起來）。最後 1 張保留給最終判斷，
+                    所以錯誤品項最多截 max_ui_screenshots - 1 張（預設 11 = 錯 10 次 + 最終 1 張）。
+                    0 = 不限。高清圖（開始 / 最終）不受這個限制。
     """
     enabled: bool = False
     ui_screenshot: bool = True
     completed_delay_ms: int = 500
     hold_events_ms: int = 300
+    wrong_item_screenshot: bool = True
+    wrong_item_delay_ms: int = 500
+    max_ui_screenshots: int = 11
+    hd_to_album: bool = True
+
+
+@dataclass
+class FrameGateCfg:
+    """一個偵測類別送 OCR 的影像門檻（logic/frame_quality.py）。0 = 不擋。
+
+    min_sharpness:   清晰度（縮放後灰階的 Laplacian 變異數）低於這個值算模糊
+    max_overexposed: 過曝像素（灰階 >= overexposed_level）佔裁切圖的比例超過這個值就淘汰（0.05 = 5%）
+    """
+    min_sharpness: float = 0.0
+    max_overexposed: float = 0.0
+
+
+@dataclass
+class FrameQualityCfg:
+    """送 OCR 前挑最清楚的一幀（logic/frame_quality.py）。整段不寫 = 關閉（照舊送第 N 幀）。
+
+    物件穩定累積期間每幀都打分（先看過曝、再看清晰度），到穩定幀數時送整段穩定期間
+    分數最高的那幀；那幀沒過門檻就不送、繼續等，之後第一張過門檻的就送；等超過
+    timeout_sec 還是沒有，照樣送最好的那幀並寫 WARNING —— 對焦跑掉、固定反光這種
+    「一直都糊」的狀況不能讓訂單默默卡住。
+
+    timeout_sec:       到穩定幀數後最多等多久（秒）就保底送出
+    score_scale:       打分前先把框的區域縮小到這個比例（省時間）。只影響打分，送 OCR 的照舊全尺寸
+    overexposed_level: 灰階 >= 這個值算過曝像素
+    classes:           各偵測類別（用類別名稱）的門檻；沒列的類別只挑最好的那幀、不擋
+    """
+    enabled: bool = False
+    timeout_sec: float = 2.0
+    score_scale: float = 0.5
+    overexposed_level: int = 250
+    classes: Dict[str, FrameGateCfg] = field(default_factory=dict)
+
+    @classmethod
+    def from_dict(cls, raw: Optional[dict]) -> "FrameQualityCfg":
+        raw = raw or {}
+        classes = {}
+        for name, g in (raw.get("classes") or {}).items():
+            g = g or {}
+            classes[str(name)] = FrameGateCfg(
+                min_sharpness=max(0.0, float(g.get("min_sharpness", 0) or 0)),
+                max_overexposed=max(0.0, float(g.get("max_overexposed", 0) or 0)),
+            )
+        return cls(
+            enabled=bool(raw.get("enabled", cls.enabled)),
+            timeout_sec=max(0.0, float(raw.get("timeout_sec", cls.timeout_sec))),
+            score_scale=min(1.0, max(0.1, float(raw.get("score_scale", cls.score_scale)))),
+            overexposed_level=min(255, max(1, int(raw.get("overexposed_level", cls.overexposed_level)))),
+            classes=classes,
+        )
+
+    def gate(self, cls_name: str) -> FrameGateCfg:
+        return self.classes.get(cls_name) or FrameGateCfg()
 
 
 @dataclass
@@ -443,6 +578,7 @@ class Config:
     menus_ticket: List[str]
     menus_sticker: List[str]
     menus_mapping: List[MappingCasesCfg]
+    small_order_ticket: List[SmallOrderTicketCfg] = field(default_factory=list)
     csv_log: CsvLogCfg = field(default_factory=CsvLogCfg)
     dla_guard: DlaGuardCfg = field(default_factory=DlaGuardCfg)
     order_guard: OrderGuardCfg = field(default_factory=OrderGuardCfg)
@@ -451,6 +587,7 @@ class Config:
     frame_label: FrameLabelCfg = field(default_factory=FrameLabelCfg)
     ocr_rec_save: OcrRecSaveCfg = field(default_factory=OcrRecSaveCfg)
     order_photo: OrderPhotoCfg = field(default_factory=OrderPhotoCfg)
+    frame_quality: FrameQualityCfg = field(default_factory=FrameQualityCfg)
     # 該部署「真正會出現」的詞彙。與 menus_ticket/menus_sticker 分開，
     # 因為後者來自 menus_mapping.yaml（吉野家 1235 筆），拿來當小場景的
     # 模糊比對候選會大量錯配。留空則退回舊行為。
@@ -576,19 +713,22 @@ def load_config(config_path: str, overrides=None) -> Config:
                     name=str(c["name"])
                 ))
 
-        # Load Mapping Case Menus
+        # Load Mapping Case Menus（order_ticket 大傳票、small_order_ticket 小傳票 POS 對照）
         mapping_cases: List[MappingCasesCfg] = []
+        small_order_ticket_cases: List[SmallOrderTicketCfg] = []
         from logic.known_class_items import CLASS_TO_ITEM_NAME
         object_class_items = dict(CLASS_TO_ITEM_NAME)
         if inc["menus_mapping"]:
             mc_path = os.path.join(base_dir, inc["menus_mapping"])
-            mc_yaml = _load_yaml(mc_path)
+            mc_yaml = _load_yaml(mc_path) or {}
             object_class_items = mc_yaml.get("object_class_items", object_class_items)
-            for mc in mc_yaml["mapping"]:
-                mapping_cases.append(MappingCasesCfg(
-                    name=str(mc["name"]),
-                    sub_items=[str(s) for s in mc["sub_items"]]
-                ))
+            mapping_cases = load_order_ticket_menu(mc_yaml)
+            small_order_ticket_cases = load_small_order_ticket_menu(mc_yaml)
+            if small_order_ticket_cases:
+                logger.info(
+                    f"[config] small_order_ticket "
+                    f"載入 {len(small_order_ticket_cases)} 筆 POS 對照 ({mc_path})"
+                )
 
         # menu_modifiers.yaml 對菜單的覆寫：不印貼紙的套餐（label_less_sets，客戶確認、以它為準）
         # 與客戶菜單還沒收錄的套餐（set_size_rows.extra_sets）。menus_mapping.yaml 是 xlsx 的
@@ -938,7 +1078,14 @@ def load_config(config_path: str, overrides=None) -> Config:
             ui_screenshot=bool(op.get("ui_screenshot", OrderPhotoCfg.ui_screenshot)),
             completed_delay_ms=max(0, int(op.get("completed_delay_ms", OrderPhotoCfg.completed_delay_ms))),
             hold_events_ms=max(0, int(op.get("hold_events_ms", OrderPhotoCfg.hold_events_ms))),
+            wrong_item_screenshot=bool(op.get("wrong_item_screenshot", OrderPhotoCfg.wrong_item_screenshot)),
+            wrong_item_delay_ms=max(0, int(op.get("wrong_item_delay_ms", OrderPhotoCfg.wrong_item_delay_ms))),
+            max_ui_screenshots=max(0, int(op.get("max_ui_screenshots", OrderPhotoCfg.max_ui_screenshots))),
+            hd_to_album=bool(op.get("hd_to_album", OrderPhotoCfg.hd_to_album)),
         )
+
+        # 送 OCR 前挑最清楚的一幀：不寫 = 關閉
+        frame_quality_cfg = FrameQualityCfg.from_dict(base.get("frame_quality"))
 
         # Camera
         ca = base["camera_params"]
@@ -969,6 +1116,7 @@ def load_config(config_path: str, overrides=None) -> Config:
             menus_ticket=menus_ticket,
             menus_sticker=menus_sticker,
             menus_mapping=mapping_cases,
+            small_order_ticket=small_order_ticket_cases,
             menu_variants=menu_variants,
             ticket_index=ticket_index,
             sticker_index=sticker_index,
@@ -982,6 +1130,7 @@ def load_config(config_path: str, overrides=None) -> Config:
             frame_label=frame_label_cfg,
             ocr_rec_save=ocr_rec_save_cfg,
             order_photo=order_photo_cfg,
+            frame_quality=frame_quality_cfg,
             vocab_ticket=vocab_ticket,
             vocab_sticker=vocab_sticker,
             mode=mode,
@@ -1032,3 +1181,85 @@ def save_preset_roi(cfg: Config, roi: RoiCfg) -> None:
         yaml.safe_dump(data, f, indent=4, allow_unicode=True, sort_keys=False)
     os.replace(tmp_path, cfg_path)
     logger.success(f"[FILE UPDATE] preset_roi.{roi.name} 已寫回 {cfg_path}")
+
+
+def load_continuous_record_enabled(cfg: Config) -> bool:
+    """連續錄影開關（config.yaml 的 continuous_record.enabled）。沒寫 = 關閉。
+
+    只在啟動時讀一次；執行中要切換用 MQTT cmd/continuous_record（會寫回這裡）。
+    """
+    block = _load_yaml(str(cfg.source_config_path)).get("continuous_record") or {}
+    return bool(block.get("enabled", False))
+
+
+CONTINUOUS_FULL_DAY = [(0, 24)]
+
+
+def load_continuous_record_periods(cfg: Config) -> List[Tuple[int, int]]:
+    """連續錄影時段（config.yaml 的 continuous_record.periods），展開成每小時一段 [(h, h+1), ...]。
+
+    格式是 [開始, 結束] 的清單，整點、含開始不含結束：
+        periods:
+          - [11, 14]     # 11:00~14:00（11、12、13 點各一支檔案）
+          - [17, 20]     # 17:00~20:00
+    開始 > 結束 = 跨午夜（[22, 2] = 22:00~隔天 02:00）。
+    沒寫 periods = 整天。寫錯的那筆跳過並警告；全部寫錯也當整天（開了錄影卻一段都不錄，
+    比多錄更難發現）。只在啟動時讀，改了要重啟。
+    """
+    block = _load_yaml(str(cfg.source_config_path)).get("continuous_record") or {}
+    raw = block.get("periods")
+    if raw is None:
+        raw = CONTINUOUS_FULL_DAY
+
+    def is_hour(x) -> bool:
+        return isinstance(x, int) and not isinstance(x, bool)
+
+    hours = set()
+    for entry in (raw if isinstance(raw, list) else [raw]):
+        if not (isinstance(entry, (list, tuple)) and len(entry) == 2 and all(is_hour(x) for x in entry)):
+            logger.warning(f"[continuous_recorder] periods 這筆格式不對，跳過（要寫成 [開始, 結束] 的整點）: {entry!r}")
+            continue
+        s, e = entry
+        if not (0 <= s <= 23 and 0 <= e <= 24) or s == e:
+            logger.warning(f"[continuous_recorder] periods 這筆時間不對，跳過（開始 0~23、結束 0~24、不能相同）: {entry!r}")
+            continue
+        hours.update(range(s, e) if s < e else list(range(s, 24)) + list(range(0, e)))
+    if not hours:
+        logger.warning(f"[continuous_recorder] periods 沒有可用的時段，改為整天錄影: {raw!r}")
+        hours = set(range(24))
+    return [(h, h + 1) for h in sorted(hours)]
+
+
+def describe_hour_periods(periods: List[Tuple[int, int]]) -> str:
+    """[(11, 12), (12, 13), (17, 18)] -> '11:00-13:00、17:00-18:00'（log 用）"""
+    hours = sorted({h for s, e in periods for h in range(s, e)})
+    if len(hours) == 24:
+        return "整天"
+    spans, start = [], None
+    for i, h in enumerate(hours):
+        if start is None:
+            start = h
+        if i + 1 == len(hours) or hours[i + 1] != h + 1:
+            spans.append(f"{start:02d}:00-{h + 1:02d}:00")
+            start = None
+    return "、".join(spans) or "無"
+
+
+def save_continuous_record_enabled(cfg: Config, enabled: bool) -> None:
+    """MQTT 切換連續錄影時寫回 config.yaml，重啟後維持同一個狀態。
+
+    寫法同 save_preset_roi：重新讀檔、只改 continuous_record.enabled、先寫 tmp 再 os.replace。
+    tmp 檔名跟 hikcam / preset_roi 的分開，同時存檔才不會互相蓋掉半個檔案。
+    """
+    cfg_path = Path(cfg.source_config_path)
+    data = _load_yaml(str(cfg_path))
+    block = data.get("continuous_record")
+    if not isinstance(block, dict):
+        block = {}
+        data["continuous_record"] = block
+    block["enabled"] = bool(enabled)
+    tmp_path = cfg_path.with_name(f"tmp_continuous_{cfg_path.name}")
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        yaml.safe_dump(data, f, indent=4, allow_unicode=True, sort_keys=False)
+    os.replace(tmp_path, cfg_path)
+    logger.success(f"[FILE UPDATE] continuous_record.enabled={bool(enabled)} 已寫回 {cfg_path}")

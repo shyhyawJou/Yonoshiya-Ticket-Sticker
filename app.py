@@ -17,7 +17,7 @@ from utils.clip_video import Clip, PeriodicClipRecorder
 from utils.frame_writer import AsyncFrameWriter, full_screen_tag
 from utils.frame_labeler import AsyncFrameLabelWriter
 from utils.ocr_rec_writer import AsyncRecCropWriter
-from utils import clock_guard
+from utils import clock_guard, dla_guard
 from utils.disk_guard import DiskGuard
 from utils.perf_stats import LOOP_PROFILER, ocr_done_line
 
@@ -29,6 +29,8 @@ from manager.task_context import TaskContext
 from manager.overlay_renderer import OverlayRenderer
 from manager.command_dispatcher import CommandDispatcher
 from manager.cloud_uploader import CloudUploader
+from manager.status_screen import (StatusScreen, read_stream_settings, draw_center_warning,
+                                   CLOCK_WARNING_TEXT, RED as STATUS_RED, NOTICE_ACCENT)
 from logic.auto_roi_calibrator import AutoRoiCalibrator
 from config import PresetRoiCfg
 
@@ -54,8 +56,12 @@ class StreamManager:
     的協調邏輯。
     """
 
-    def __init__(self, task: str, ver: str):
+    def __init__(self, task: str, ver: str, streamer: Mjpeg_Streamer | None = None,
+                 clock_warning: bool = False):
+        """streamer：main() 開機時已經建好、等待期間推狀態畫面的那個（見 manager/status_screen.py）。
+        沒給就自己建。clock_warning：時間未校正時畫面中央要不要畫連網提醒（config.yaml status_screen.clock_warning）。"""
         self.base_dir = Path(__file__).resolve().parent
+        self.clock_warning = bool(clock_warning)
 
         self.data_lock = threading.RLock()
 
@@ -102,9 +108,9 @@ class StreamManager:
                 preroll_frames=0,
                 postroll_frames=0,
             ),
-            periods=[
-                (11, 12), (12, 13), (13, 14), (17, 18), (18, 19), (19, 20),
-            ],
+            # 時段由 config.yaml 的 continuous_record.periods 決定（每小時切一支檔案），
+            # config 載入後才設定，見下面 load_continuous_record_periods；開不開看 continuous_record.enabled
+            periods=[],
         )
 
         # 人工錄影
@@ -145,6 +151,16 @@ class StreamManager:
         )
         self.task.bus.on_command(self._handle_cmd)
 
+        # 連續錄影開關：啟動時讀 config.yaml 的 continuous_record.enabled（沒寫 = 關閉）。
+        # 執行中由 MQTT cmd/continuous_record 切換（CommandDispatcher 只改這個旗標並寫回
+        # config.yaml，真正的停錄由主迴圈自己做，避免跟 feed() 在不同執行緒互搶）
+        from config import describe_hour_periods, load_continuous_record_enabled, load_continuous_record_periods
+        self.continuous_enabled = load_continuous_record_enabled(self.task.cfg)
+        continuous_periods = load_continuous_record_periods(self.task.cfg)
+        self.continuous_recorder.set_periods(continuous_periods)
+        logger.info(f"[continuous_recorder] 連續錄影{'開啟' if self.continuous_enabled else '關閉'}，"
+                    f"時段 {describe_hour_periods(continuous_periods)}（config.yaml continuous_record）")
+
         # --- 全幀的 mmrotate 標籤檔（X-AnyLabeling JSON）：存 full_screen 的當下，在圖旁邊輸出同檔名的 .json ---
         # 見 utils/frame_labeler.py
         self.frame_labeler = AsyncFrameLabelWriter(self.task.cfg.frame_label)
@@ -172,19 +188,37 @@ class StreamManager:
         # --- 畫面繪製 ---
         self.overlay = OverlayRenderer(self.task)
 
+        # --- 設定模式偵測回報（events/detection_snapshot）---
+        # App 開相機設定面板時送 cmd/mode_setting setting，主迴圈就每 det_report_interval 秒
+        # 把最新一幀的偵測結果送給 App；detect 或 app/online 0 停止。沒有逾時。
+        # 只有 CommandDispatcher（MQTT 執行緒）會改、主迴圈只讀，單一屬性賦值不需要鎖。
+        self.det_report_enabled = False
+        self.det_report_interval = 0.5      # 秒
+        self.det_report_next_at = 0.0       # time.monotonic()；開機時可能還沒校時，不用牆上時間
+        self._det_report_err_at = None      # 上次記錯誤 log 的 monotonic 時間（限流）
+
         # --- 指令分派 ---
         self.commands = CommandDispatcher(self)
+        # App crash / 斷線時 broker 代發 app/online 0，偵測回報跟著停（重連時 MqttBus 自動重新訂閱）
+        self.task.bus.subscribe("app/online", self.commands.on_app_online)
 
         # --- 串流 ---
         self.stream_mode = "detect"
         self.stream_size = self.task.cfg.runtime.stream.stream_size
-        self.streamer = Mjpeg_Streamer(
-            route='/meal',
-            port=self.task.cfg.runtime.stream.port,
-            size=self.stream_size,
-            quality=40
-        )
-        self.streamer.start()
+        if streamer is not None:
+            # 開機時就建好的那個接著用（等校時 / 載模型期間它在推狀態畫面）
+            self.streamer = streamer
+            if streamer.port != self.task.cfg.runtime.stream.port:
+                logger.warning(f"[狀態畫面] 開機串流用 port {streamer.port}，"
+                               f"跟 config 的 {self.task.cfg.runtime.stream.port} 不同，沿用 {streamer.port}")
+        else:
+            self.streamer = Mjpeg_Streamer(
+                route='/meal',
+                port=self.task.cfg.runtime.stream.port,
+                size=self.stream_size,
+                quality=40
+            )
+            self.streamer.start()
 
         # 開機先補一次上次沒收尾乾淨的錄影（丟到背景做，不擋啟動）
         self._schedule_orphan_scan(time.monotonic())
@@ -361,26 +395,49 @@ class StreamManager:
     def _handle_cmd(self, cmd: str, payload: dict) -> None:
         self.commands.handle(cmd, payload)
 
-    def _save_frame(self, frame, folder_name: str, tag: str = "") -> str | None:
-        """回傳預定的檔名；寫檔佇列滿了被丟棄、或出錯時回傳 None。"""
+    def _save_frame(self, frame, folder_name: str, tag: str = "", ts: float | None = None) -> str | None:
+        """回傳預定的檔名；寫檔佇列滿了被丟棄、或出錯時回傳 None。ts = 取像時間（不給 = 現在），檔名用"""
         try:
-            return self.frame_writer.save(frame.copy(), self.save_dir, folder_name, tag=tag)
+            return self.frame_writer.save(frame.copy(), self.save_dir, folder_name, tag=tag, ts=ts)
 
         except Exception as e:
             logger.error(f"儲存影像失敗 (Folder: {folder_name}): {e}")
             return None
 
-    def _frame_detections(self) -> list:
-        """這一幀的 mmrotate 偵測結果，轉成純數字（背景執行緒不碰會被主迴圈改掉的物件）。
+    def _frame_detections(self, detections=None) -> list:
+        """這一幀（或 detections 指定那一幀）的 mmrotate 偵測結果，轉成純數字（背景執行緒不碰會被主迴圈改掉的物件）。
         每項 (類別名, 信心, xyxy 8 個數字, xywhr 5 個數字)。"""
         out = []
-        for d in self.tmp_detections or []:
+        for d in (self.tmp_detections if detections is None else detections) or []:
             try:
                 out.append((str(d.cls_name), float(d.conf), tuple(float(v) for v in d.xyxy),
                             tuple(float(v) for v in d.xywhr)))
             except Exception:
                 continue
         return out
+
+    def _publish_det_snapshot(self, frame, detections, now_mono: float) -> None:
+        """設定模式偵測回報：這一幀 mmr.detect() 的結果（已過 ai_conf）送 events/detection_snapshot。
+        座標沿用 Detection 原值（原始影格座標、xywhr 角度是弧度 le90），只轉成純 Python 數字。
+        沒有物件也送（objects: []）。出錯只記 log（60 秒最多一次），不影響推論迴圈。"""
+        try:
+            objects = [{
+                "cls_id": int(d.cls_id),
+                "cls_name": str(d.cls_name),
+                "conf": float(d.conf),
+                "xyxy": [float(v) for v in d.xyxy],
+                "xywhr": [float(v) for v in d.xywhr],
+            } for d in (detections or [])]
+            payload = {
+                "ts": self.task.bus._now(),
+                "frame_size": [int(frame.shape[1]), int(frame.shape[0])],
+                "objects": objects,
+            }
+            self.task.bus.publish_json("events/detection_snapshot", payload, retain=False, qos=0)
+        except Exception as e:
+            if self._det_report_err_at is None or now_mono - self._det_report_err_at >= 60:
+                self._det_report_err_at = now_mono
+                logger.warning(f"[偵測回報] detection_snapshot 送出失敗（60 秒內不再重複記）: {e!r}")
 
     def _save_ocr_rec(self, logic, ocr_result: dict, metadata: dict) -> None:
         """這次 OCR 的每個框小圖（rec 實際讀的那張）+ 最終辨識結果，交給背景另存。見 utils/ocr_rec_writer.py。
@@ -402,34 +459,39 @@ class StreamManager:
         except Exception as e:
             logger.error(f"[ocr_rec] 提交失敗（略過，不影響辨識）: {e!r}")
 
-    def _save_full_screen(self, tag: str) -> str | None:
-        """存一張當下的原始全幀到 full_screen，檔名帶「為什麼存」的標籤；並在旁邊輸出同檔名的 mmrotate 偵測標籤檔。
+    def _save_full_screen(self, tag: str, frame=None, detections=None, ts: float | None = None) -> str | None:
+        """存一張原始全幀到 full_screen，檔名帶「為什麼存」的標籤；並在旁邊輸出同檔名的 mmrotate 偵測標籤檔。
 
         標籤：ticket / sticker / ticket-extra = 送 OCR 的那一幀；sauce = 醬料包（不走 OCR）下 OK/NG 結論的那一幀；
-        No<單號>-start / No<單號>-final-<結果> = 訂單照片組（manager/order_photo.py）。
+        No<單號>-start / No<單號>-final-<結果> = 訂單照片組（manager/order_photo.py，它要完整路徑送 app/cmd/order_image）。
         標籤檔只有偵測結果（不含 OCR），所以存圖的當下就能輸出，不用等 OCR 結果。
-        回傳預定的檔名（寫檔佇列滿了被丟掉時是 None）。
+        frame / detections / ts 不給 = 當下這一幀；送 OCR、開始照給的是挑幀挑中的那一幀與它的取像時間
+        （logic/frame_quality.py），跟 OCR 讀的裁切圖對得上，檔名的時間也是那一幀拍下的時間。
+        回傳預定的完整路徑 /mnt/reserved/record/stream/<日期>/full_screen/<檔名>（寫檔佇列滿了被丟掉時是 None）。
         """
-        if self.tmp_frame is None:
+        if frame is None:
+            frame, detections, ts = self.tmp_frame, None, None
+        if frame is None:
             return None
         folder = f"{str(self.save_dir)}/{self.event_recorder.date}/full_screen"
-        name = self._save_frame(self.tmp_frame, folder, tag=tag)
+        name = self._save_frame(frame, folder, tag=tag, ts=ts)
         try:
-            self._submit_frame_label(folder, name)
+            self._submit_frame_label(folder, name, frame, detections)
         except Exception as e:
             logger.error(f"[frame_label] 提交失敗（略過，不影響辨識）: {e!r}")
-        return name
+        return str(Path(folder) / name) if name else None
 
-    def _submit_frame_label(self, folder: str, name: str | None) -> None:
-        """把這一幀的偵測結果交給背景輸出成標籤檔。name 是 _save_frame 回傳的檔名；None = 這張被寫檔佇列丟掉了。"""
+    def _submit_frame_label(self, folder: str, name: str | None, frame=None, detections=None) -> None:
+        """把那一幀的偵測結果交給背景輸出成標籤檔。name 是 _save_frame 回傳的檔名；None = 這張被寫檔佇列丟掉了。"""
         labeler = self.frame_labeler
         if not labeler.enabled:
             return
         if name is None:                                  # 沒有圖可以配對
             labeler.note_missing_frame()
             return
-        h, w = self.tmp_frame.shape[:2]
-        labeler.submit(image_path=Path(folder) / name, frame_wh=(w, h), detections=self._frame_detections())
+        h, w = (self.tmp_frame if frame is None else frame).shape[:2]
+        labeler.submit(image_path=Path(folder) / name, frame_wh=(w, h),
+                       detections=self._frame_detections(detections))
 
     def _check_event_record_timeout(self, now_ts):
         if not self.event_recorder.is_running:
@@ -510,6 +572,11 @@ class StreamManager:
         display_fps = "fps: 0.0"
         time_1 = time.time()
 
+        # 系統時間異常（開機等完 clock_guard 仍沒校時、照常啟動）時，畫面正中央常駐連網提醒（藍底白字），
+        # 直到 chrony 校時成功。每 2 秒查一次就夠（只是比一下 datetime）
+        clock_ok = clock_guard.clock_is_plausible()
+        clock_checked_at = time.monotonic()
+
         # --- 熱路徑快取 ---
         # self.task.mmr / self.task.logic / self.task.ocr 這種多層屬性鏈
         # 在 CPython 裡每一層 "." 都是一次 LOAD_ATTR，主迴圈每秒跑十幾二十次、
@@ -568,13 +635,21 @@ class StreamManager:
                 mono_ts = time.monotonic()
                 self.event_recorder.feed(record_frame, now_ts) # 事件觸發影片
                 self.manual_recorder.feed(record_frame, now_ts)   # 人工觸發錄影
-                # self.continuous_recorder.feed(record_frame, now_ts) # 時間內持續寫入影片
+                if self.continuous_enabled:
+                    self.continuous_recorder.feed(record_frame, now_ts) # 時間內持續寫入影片
+                elif self.continuous_recorder.clip.is_running:
+                    # MQTT 關閉連續錄影：由主迴圈自己收尾，這一段照常轉成 mp4
+                    self.continuous_recorder.stop(save_video=True)
+                    logger.info("[continuous_recorder] 已關閉，目前這一段收尾轉檔")
                 self._check_event_record_timeout(mono_ts) # 檢查事件觸發錄影是否超時 (10分鐘)
                 self._schedule_orphan_scan(mono_ts) # 檢查有沒有壞檔, 有的話嘗試補救
                 t_now = time.perf_counter(); stage["record"] = 1000 * (t_now - t_prev); t_prev = t_now
 
                 for ocr_result in task_ctx.drain_ocr_results():
                     metadata = ocr_result["metadata"]
+                    # 挑中的全幀參考先拿掉：metadata 會跟著 ocr_data 留給 overlay 到下一次 OCR，
+                    # 不拿掉就多卡住一張全幀
+                    shot_ref = metadata.pop("shot_ref", None)
                     drained_mono = time.monotonic()
                     # 數量欄 rec 在 apply 裡面（主執行緒）跑，前後相減才知道這次用了幾次
                     rec_pred = getattr(logic, "rec_pred", None)
@@ -594,18 +669,28 @@ class StreamManager:
                             # 除錯總覽(debug_sheet)用：log 的 [OCR#n] 與送 OCR 時的旋轉框
                             ocr_meta={"seq": (metadata.get("trace") or {}).get("job"),
                                       "xywhr": metadata.get("xywhr")},
+                            ocr_frame=shot_ref,
                         )
                         # 傳票的菜單區域下界（吉野家 parser 才有），跟著這份 OCR 結果給 overlay 畫
                         pop_line = getattr(logic.order_parser, "pop_menu_bottom_line", None)
                         ocr_result["menu_bottom_line"] = pop_line() if pop_line else None
+                        # 大傳票走 CV 輔助時 CV 看到的版面（橘 = 框線 / 方框、洋紅 = CV 補救），同上
+                        pop_cv = getattr(logic.order_parser, "pop_cv_overlay", None)
+                        ocr_result["cv_overlay"] = pop_cv() if pop_cv else None
                         # 客戶聯（stub）的 CV 補救定位數量框（橘框），跟著這份 OCR 結果給 overlay 畫
-                        if metadata["type"] == "stub":
+                        if metadata["type"] in ("stub", "stub_extra"):
                             t_obj = logic.trays.get(metadata["tray_id"])
+                            stub_obj = None
+                            if t_obj is not None:
+                                stub_obj = (t_obj.find_stub(metadata.get("target"))
+                                            if metadata["type"] == "stub_extra" else t_obj.stub)
                             ocr_result["fallback_rects"] = (
-                                list(t_obj.stub.fallback_rects)
-                                if (t_obj is not None and t_obj.stub is not None)
-                                else []
+                                list(stub_obj.fallback_rects) if stub_obj is not None else []
                             )
+                            # POS 最後是由重讀那一塊決定的（不是 det 原文）：跟大傳票 CV 補救一樣畫洋紅
+                            rescued = list(getattr(stub_obj, "pos_rescued", None) or [])
+                            if rescued:
+                                ocr_result["cv_overlay"] = {"lines": [], "boxes": [], "rescued": rescued}
                     apply_ms = 1000 * (time.perf_counter() - t_apply)
                     logger.info(ocr_done_line(
                         metadata, drained_mono, apply_ms,
@@ -628,20 +713,40 @@ class StreamManager:
                 # 熱路徑上只剩每個 ROI 一次屬性判斷。
                 self._feed_roi_calibrators(detections)
 
+                # 這一幀的取像時間：挑幀記在挑中的那一幀上，之後存 full_screen / 開始照的檔名用
+                frame_ts = self.tmp_frame_ts if self.camera_alone else now_ts
                 with self.data_lock:
-                    tasks, movements = logic.update(frame, detections)
+                    tasks, movements = logic.update(frame, detections, frame_ts=frame_ts)
+
+                # 設定模式偵測回報（cmd/mode_setting setting 開、detect 關）
+                if self.det_report_enabled:
+                    now_mono = time.monotonic()
+                    if now_mono >= self.det_report_next_at:
+                        self.det_report_next_at = now_mono + self.det_report_interval
+                        self._publish_det_snapshot(frame, detections, now_mono)
                 t_now = time.perf_counter(); stage["logic"] = 1000 * (t_now - t_prev); t_prev = t_now
+                # logic 裡面挑幀打分的時間另外列（[效能] 的「挑幀」）
+                stage["pick"] = logic.frame_selector.last_ms
+                stage["logic"] = max(0.0, stage["logic"] - stage["pick"])
 
                 for task in tasks:
                     if not ocr.is_busy:
 
+                        # 挑幀（logic/frame_quality.py）：從穩定期間最清楚的那一幀裁切，
+                        # full_screen 也存那一幀；沒挑幀（關閉）時照舊用當下這一幀
+                        shot = task.get("shot")
+                        src_frame = shot.frame if shot is not None else frame
                         cx, cy, w, h, r = task["xywhr"]
-                        warped_img, M_inv, M = mmr.crop_by_angle(frame, cx, cy, w, h, r)
+                        warped_img, M_inv, M = mmr.crop_by_angle(src_frame, cx, cy, w, h, r)
                         if warped_img.size == 0 or w < 10 or h < 10:
                             continue
 
                         # self._save_frame(warped_img, f"{str(self.save_dir)}/{self.event_recorder.date}/ocr_cut")
-                        self._save_full_screen(full_screen_tag(task["type"]))
+                        if shot is not None:
+                            self._save_full_screen(full_screen_tag(task["type"]),
+                                                   frame=shot.frame, detections=shot.detections, ts=shot.ts)
+                        else:
+                            self._save_full_screen(full_screen_tag(task["type"]))
 
                         metadata = {
                             "tray_id": task["tray_id"],
@@ -658,6 +763,9 @@ class StreamManager:
                             # 不靠框重疊去找（疊在一起的貼紙會配錯，見 logic/readers/base.py::find_task_item）。
                             # OCR 線程不碰它，只是跟著結果帶回主迴圈
                             "target": task.get("target"),
+                            # 挑中的那一幀（全幀 + 偵測結果 + 取像時間，只是參考）：這次讀成功開單時，
+                            # 訂單照片組的開始照存的就是這一幀。結果一取回就拿掉（見上面 drain）
+                            "shot_ref": (shot.frame, shot.detections, shot.ts) if shot is not None else None,
                         }
 
                         ocr.request_ocr(frame_crop=warped_img, metadata=metadata)
@@ -665,6 +773,7 @@ class StreamManager:
                         with self.data_lock:
                             logic.set_ocr_busy(tray_id=task["tray_id"], item_type=task["type"], bbox=task["bbox"],
                                                target=task.get("target"))
+                            logic.frame_selector.dispatched(task)   # 保底送出寫 WARNING、放掉累積的幀
 
                         break
                 t_now = time.perf_counter(); stage["dispatch"] = 1000 * (t_now - t_prev); t_prev = t_now
@@ -702,6 +811,21 @@ class StreamManager:
                         cv2.putText(out, display_fps, (w - 650, h - 350), cv2.FONT_HERSHEY_SIMPLEX, 4, (194, 244, 255), 4)
                     else:
                         cv2.putText(out, display_fps, (self.task.cfg.runtime.camera.width-650, self.task.cfg.runtime.camera.height-350), cv2.FONT_HERSHEY_SIMPLEX, 4, (194, 244, 255), 4)
+
+                if time.monotonic() - clock_checked_at >= 2.0:
+                    clock_checked_at = time.monotonic()
+                    now_ok = clock_guard.clock_is_plausible()
+                    if now_ok and not clock_ok:
+                        logger.warning(
+                            f"[clock] 執行中校時完成，現在 {time.strftime('%Y-%m-%d %H:%M:%S')}，畫面時間異常提示拿掉。"
+                            f"之後的訂單 / 影片日期正確；今天的 log 檔仍在開機時那個日期資料夾，到午夜換檔才回到正確日期"
+                        )
+                    elif clock_ok and not now_ok:
+                        logger.error(f"[clock] 系統時間跳回 {time.strftime('%Y-%m-%d %H:%M:%S')}（早於 "
+                                     f"{clock_guard.MIN_VALID_TIME:%Y-%m-%d}），畫面顯示時間異常提示")
+                    clock_ok = now_ok
+                if not clock_ok and self.clock_warning:
+                    draw_center_warning(out, CLOCK_WARNING_TEXT)
 
                 if self.stream_mode == "detect":
                     stream_out = cv2.resize(out, self.stream_size)
@@ -856,6 +980,62 @@ def acquire_single_instance_lock() -> bool:
     return True
 
 
+# 模型載入失敗、沒有重開機時，錯誤畫面停留多久才結束（之後 service 照常重啟重試）。
+# 以前是馬上結束、service 每秒重啟，畫面一直是黑的；停一段時間讓使用者看得到原因，
+# 又保留「換好模型後重啟 service 就恢復」的路徑。
+FAILURE_HOLD_SEC = 60
+
+# dla_guard.last_failure() 的 kind -> 畫面上的 (標題, 說明)。畫面一律英文（cv2 只畫得了 ASCII）
+_FAILURE_SCREENS = {
+    "reboot_limit": ("APU ERROR", [
+        "AI models still fail to load after {attempt} automatic reboot(s)",
+        "Please power-cycle the device or contact service support",
+    ]),
+    "reboot_disabled": ("APU ERROR", [
+        "AI models failed to load on the APU (automatic reboot is disabled)",
+        "Please contact service support",
+    ]),
+    "model_changed": ("AI MODEL ERROR", [
+        "An AI model failed to load and its file changed since the last good start",
+        "Please check the software update or contact service support",
+    ]),
+    "model_file": ("AI MODEL ERROR", [
+        "An AI model file is missing or damaged",
+        "Please check the software update or contact service support",
+    ]),
+    "dry_run": ("APU ERROR (DRY RUN)", [
+        "AI model failed to load - reboot {attempt}/{max_reboots} skipped (DLA_GUARD_DRYRUN)",
+    ]),
+}
+
+
+def _show_reboot_countdown(screen: StatusScreen, event: dict) -> None:
+    """dla_guard 重開機前每秒呼叫一次。"""
+    remaining = int(round(event.get("remaining", 0)))
+    attempt, max_reboots = event.get("attempt", "?"), event.get("max_reboots", "?")
+    lines = ["AI models failed to load on the APU"]
+    lines.append(f"The system will reboot automatically in {remaining} s" if remaining > 0
+                 else "Rebooting now...")
+    lines.append(f"Automatic reboot {attempt} of {max_reboots}")
+    screen.show("APU ERROR", lines, title_color=STATUS_RED)
+
+
+def _hold_failure_screen(screen: StatusScreen, failure: dict, stop: threading.Event) -> None:
+    """載入失敗、不重開機：錯誤畫面停留 FAILURE_HOLD_SEC 秒（收到 SIGTERM 就提早結束）。"""
+    title, lines = _FAILURE_SCREENS.get(failure.get("kind"), ("AI SYSTEM ERROR", ["AI system failed to start"]))
+    info = {"attempt": failure.get("attempt", "?"), "max_reboots": failure.get("max_reboots", "?")}
+    lines = [t.format(**info) for t in lines]
+    logger.error(f"[狀態畫面] 模型載入失敗（{failure.get('kind')}），錯誤畫面停留 {FAILURE_HOLD_SEC} 秒後結束，"
+                 f"由 service 重啟重試")
+    deadline = time.monotonic() + FAILURE_HOLD_SEC
+    while not stop.is_set():
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        screen.show(title, lines + [f"AI system will retry in {int(remaining)} s"], title_color=STATUS_RED)
+        stop.wait(min(1.0, remaining))
+
+
 def main():
 
     # 先接上 stderr，這樣 _resolve_log_sink() 的退回警告才看得到
@@ -872,43 +1052,78 @@ def main():
     if not acquire_single_instance_lock():
         sys.exit(EXIT_ALREADY_RUNNING)
 
-    # 開機時鐘還沒校正就先等（最多 120 秒）。排在接上檔案 sink 之前：
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--profile", choices=["yoshinoya", "suzumo"])
+    task = parser.parse_args().profile or "ocr"
+
+    # 串流在開機一開始就建起來：等校時、載模型、APU 異常倒數重開的期間都推狀態畫面，
+    # 不然 App 畫面是黑的，使用者會以為相機壞了（見 manager/status_screen.py）。
+    # StreamManager 建好後沿用同一個 streamer。
+    # config.yaml status_screen 可以把狀態畫面 / 時間異常提醒關掉（2026-12-03 決定先不使用，repo 與程式預設都關）
+    boot = read_stream_settings(PROJECT_DIR, None if task == "ocr" else task)
+    screen = StatusScreen(boot.port, boot.size, enabled=boot.enabled)
+    screen.show("Starting AI system", ["Please wait..."])
+
+    # 開機時鐘還沒校正就先等。排在接上檔案 sink 之前：
     # 時間不對時 log 路徑的日期也是錯的，會開出一個 20250530/ 的 log 檔。
-    clock_ok, clock_waited = clock_guard.wait_for_valid_clock(timeout_sec=120)
+    # 目前 timeout_sec=0（2026-12 依需求方要求：不等，直接啟動，畫面中央顯示時間異常提示）；
+    # 實測 chrony 校時約需 30 秒，要恢復等待就改回 35，畫面會自動出現倒數
+    clock_ok, clock_waited = clock_guard.wait_for_valid_clock(
+        timeout_sec=0,
+        on_tick=lambda remaining: screen.show(
+            "Starting AI system",
+            ["The system clock is not synchronized",
+             "The AI system will start automatically when the countdown ends"],
+            highlight=f"Waiting for network time sync: {int(remaining)} s",
+        ),
+    )
+    screen.show("Starting AI system", ["Loading AI models..."],
+                highlight=None if clock_ok or not boot.clock_warning else CLOCK_WARNING_TEXT,
+                highlight_color=NOTICE_ACCENT)
 
     logger.add(
         _resolve_log_sink(),
         level='INFO',
         rotation="00:00"
     )
-
-    import argparse
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--profile", choices=["yoshinoya", "suzumo"])
-    task = parser.parse_args().profile or "ocr"
     # 目前僅供人工辨識：StreamManager 沒有用這個參數，也沒有經 MQTT 對外發布
-    version = "3.4.3"
+    version = "3.5.0"
 
     # 一次開機的起點，log 裡往上找這行就是這一輪的開頭（模型檔名見後面的 [dla_guard]）
     logger.info(f"{'=' * 20} [程式啟動] v{version} task={task} pid={os.getpid()} {'=' * 20}")
     clock_guard.report(clock_ok, clock_waited)
+    logger.info(f"[狀態畫面] config.yaml status_screen：開機 / 異常狀態畫面 {'開' if boot.enabled else '關'}、"
+                f"時間異常提醒 {'開' if boot.clock_warning else '關'}")
 
     manager = None
+    stop_requested = threading.Event()   # 錯誤畫面停留期間收到 SIGTERM 要能提早結束
 
     def graceful_exit(signum, frame):
         logger.info(f"收到訊號 {signum}，準備退出...")
+        stop_requested.set()
         if manager:
             manager._running = False
 
     signal.signal(signal.SIGTERM, graceful_exit)
     signal.signal(signal.SIGINT, graceful_exit)
 
+    # APU 沒起來、dla_guard 決定重開機時，倒數顯示在畫面上
+    dla_guard.set_notifier(lambda event: _show_reboot_countdown(screen, event))
+
     try:
-        manager = StreamManager(task, version)
+        # 建成功才交出 streamer：建到一半失敗（模型載不進去）時 screen 還要用它顯示錯誤
+        manager = StreamManager(task, version, streamer=screen.streamer, clock_warning=boot.clock_warning)
+        screen.release()
+        dla_guard.set_notifier(None)
         manager.start_camera()
         manager.stream_frames()
     except:
         logger.error(traceback.format_exc())
+        # 模型載入失敗而且沒有重開機：畫面停在錯誤說明，不要馬上結束變回黑畫面
+        failure = dla_guard.last_failure()
+        if manager is None and failure is not None and screen.enabled:
+            _hold_failure_screen(screen, failure, stop_requested)
     finally:
         logger.info("執行清理作業 (Cleanup)...")
         if manager:
@@ -916,6 +1131,8 @@ def main():
                 manager.cleanup()
             except Exception as e:
                 logger.error(f"Cleanup 失敗: {e}")
+        else:
+            screen.stop()
         logger.info(f"{'=' * 20} [程式結束] v{version} pid={os.getpid()} {'=' * 20}")
 
 if __name__ == "__main__":

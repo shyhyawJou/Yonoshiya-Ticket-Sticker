@@ -74,7 +74,7 @@ class Brand:
 
         rows = [
             (str(row["name"]), [str(s) for s in (row.get("sub_items") or [])])
-            for row in data.get("mapping", []) or []
+            for row in data.get("order_ticket", []) or []
         ]
         # 與 config.load_config 相同：不印貼紙的套餐（label_less_sets）與人工補的套餐（extra_sets）
         self.raw_names = {N(n) for n, _ in rows}
@@ -301,9 +301,10 @@ OMU_TO = "TPオム玉子(持帰り)"       # 貼紙 TPオム玉子（menu_aliase
 # 2026-10-28 起湯軸的設定（menu_modifiers.yaml）：anchor=anywhere、remove_slots=[みそ汁]。
 # 場景的第 4 欄可以暫時改掉軸設定（例如 show_removed），只在該場景有效。
 # 沒寫第 4 欄的場景一律用 show_removed: false 跑（BASE_KNOBS）：它們驗的是錨定與扣除，
-# 「被扣的那碗從聯集消失」是最嚴格的檢查。yaml 實際用的 optional 另有專門的場景。
-BASE_KNOBS = {"show_removed": False, "optional_removed": False}
-OPTIONAL = {"show_removed": False, "optional_removed": True}
+# 「被扣的那碗從聯集消失」是最嚴格的檢查。yaml 實際用的 keep（2026-12-02 起，之前是 optional）另有專門的場景。
+BASE_KNOBS = {"show_removed": False, "optional_removed": False, "keep_removed": False}
+OPTIONAL = {"show_removed": False, "optional_removed": True, "keep_removed": False}
+KEEP = {"show_removed": False, "optional_removed": False, "keep_removed": True}
 
 SCENARIOS = [
     # (說明, 傳票列 [(品名, 數量)], 檢查函式)
@@ -535,7 +536,26 @@ SCENARIOS = [
             and all(c.get("みそ汁", 0) == 0 for c in r["combos"])      # 不算完成條件
             and r["subs"] and all(s["displayed"] for s in r["subs"])
         ),
-        {"show_removed": True, "optional_removed": False},
+        {"show_removed": True, "optional_removed": False, "keep_removed": False},
+    ),
+    (
+        "show_removed=keep：不扣 みそ汁，照常顯示、照常是完成條件（沒貼 = NG），變更湯照常要",
+        [(SET, 1), (CHG_SHIJIMI, 1)],
+        lambda r: (
+            r["union"]["みそ汁"] == 1
+            and r["display"].get("みそ汁") == 1
+            and all(c.get("みそ汁", 0) == 1 for c in r["combos"])
+            and r["union"]["※変更しじみ"] == 1
+            and all(c.get("※変更しじみ", 0) == 1 for c in r["combos"])
+            and not r["subs"] and r["unattached"] == 0 and not r["optional"]
+        ),
+        KEEP,
+    ),
+    (
+        "show_removed=keep + 只有單點湯：不錨定，也不回報錨不到",
+        [(PLAIN_MISO, 1), (CHG_SHIJIMI, 1)],
+        lambda r: r["union"]["みそ汁"] == 1 and r["unattached"] == 0 and not r["subs"],
+        KEEP,
     ),
     (
         "show_removed=optional：前端不列 みそ汁、不算完成條件，但貼了也收",

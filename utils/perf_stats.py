@@ -21,6 +21,21 @@ from typing import Dict, List, Optional
 from loguru import logger
 
 
+def quality_text(q: Optional[dict]) -> str:
+    """[OCR#n ■] 那行的挑幀摘要（q = trace["quality"]，logic/frame_quality.py::FrameSelector._make_task）"""
+    if not q:
+        return ""
+    # 用第幾幀 = 這段穩定期間打分的順序，第 1 幀是開始穩定的第一幀
+    s = f"挑幀 清晰度 {q['sharp']:.0f}（{q['frames']} 幀 {q['lo']:.0f}~{q['hi']:.0f}，用第 {q['seq']} 幀）"
+    if q.get("over", 0) > 0:
+        s += f" 過曝 {q['over']:.1%}"
+    if q.get("timed_out"):
+        s += f" 未過門檻、等 {q['waited']:.1f}s 保底送出"
+    elif q.get("gated"):
+        s += f" 沒過門檻多等 {q['waited']:.1f}s 才清楚"
+    return s
+
+
 def _pct(values: List[float], q: float) -> float:
     if not values:
         return 0.0
@@ -108,6 +123,11 @@ def ocr_done_line(metadata: dict, drained_mono: float, apply_ms: float,
             f" → 得到結果 {done - start:.2f}s{before}"
         )
 
+    # 送 OCR 前挑幀（logic/frame_quality.py）：挑中那幀的分數，校正門檻就看這一段
+    picked = quality_text(tr.get("quality"))
+    if picked:
+        parts.append(picked)
+
     return " | ".join(parts)
 
 
@@ -119,7 +139,7 @@ class LoopProfiler:
     STAGES = (
         ("camera", "等相機"), ("depth", "深度"), ("record", "錄影"), ("apply", "套用OCR"),
         ("mmr_pre", "前處理"), ("mmr_infer", "推論"), ("mmr_post", "後處理"), ("mmr_plot", "畫框"),
-        ("logic", "logic"), ("dispatch", "送OCR"), ("overlay", "overlay/串流"),
+        ("logic", "logic"), ("pick", "挑幀"), ("dispatch", "送OCR"), ("overlay", "overlay/串流"),
     )
     MMR_KEYS = ("mmr_pre", "mmr_infer", "mmr_post", "mmr_plot")
 
@@ -173,7 +193,8 @@ class LoopProfiler:
                     f" + mmr {mmr:.1f}（前處理 {a['mmr_pre']:.1f}／推論 {a['mmr_infer']:.1f}"
                     f" p95 {_pct(w['mmr_infer'], 0.95):.1f}／後處理 {a['mmr_post']:.1f}"
                     f"／畫框 {a['mmr_plot']:.1f}）"
-                    f" + logic {a['logic']:.1f} + 送OCR {a['dispatch']:.1f}"
+                    f" + logic {a['logic']:.1f} + 挑幀 {a['pick']:.1f}（p95 {_pct(w['pick'], 0.95):.1f}）"
+                    f" + 送OCR {a['dispatch']:.1f}"
                     f" + overlay/串流 {a['overlay']:.1f}｜{ocr}"
                 )
             self._reset_window(now)

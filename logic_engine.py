@@ -39,6 +39,7 @@ from logic.tray_tracker import TrayTracker
 from logic.single_order_tracker import SingleOrderTracker
 from logic.preset_roi_tracker import PresetRoiTracker
 from logic.tray_state_machine import TrayStateMachine
+from logic.frame_quality import FrameSelector
 
 # [訂單開始] / [訂單結束] 的「第 N 筆」：當天的流水號，日期一換（跟 log 每天換檔同一個時間點）
 # 就從 1 重來，每天的 log 檔都從第 1 筆開始。號碼在訂單開始時決定並記在 Tray 上，跨過半夜的
@@ -173,10 +174,22 @@ class LogicEngine:
                 menus=self.vocab_ticket or self.menus_ticket,
                 cfg=self.stub_cfg,
                 menu_index=self.ticket_index,
+                small_order_ticket=getattr(cfg, "small_order_ticket", None),
             )
             logger.info(
                 f"[stub] 客戶聯（{self.stub_cfg.class_name}）已啟用：stable_frames={self.stub_cfg.stable_frames}, "
                 f"max_attempts={self.stub_cfg.max_attempts}"
+            )
+        # CV 補出來的客戶聯框要填 cls_id：用類別名稱到 classes.yaml 查，不寫死 id（各品牌 / 模型的編號不同）。
+        # 判斷類別一律用名稱，這個 id 只是讓補出來的框跟模型輸出的長得一樣。
+        self.stub_cls_id = next(
+            (int(c.id) for c in (getattr(cfg, "classes", None) or []) if c.name == self.stub_cfg.class_name),
+            -1,
+        )
+        if self.stub_parser is not None and self.stub_cls_id < 0:
+            logger.warning(
+                f"[stub] classes.yaml 沒有 {self.stub_cfg.class_name} 類別，偵測器不會輸出客戶聯，"
+                f"只有 CV 補框（stub_ticket.yaml 的 fallback 開關）會產生，cls_id 填 -1"
             )
 
         # 沙拉日期標籤（readers/date_label.py）。資料夾不存在（其他品牌）= 關閉
@@ -304,7 +317,12 @@ class LogicEngine:
             save_frame=self.save_frame,
             stub_parser=self.stub_parser,
             date_label=self.date_label,
+            ticket_index=self.ticket_index,
         )
+
+        # 送 OCR 前挑最清楚的一幀（logic/frame_quality.py）：穩定期間每幀打分，送最好的那幀；
+        # 舊 config / 測試替身沒有 frame_quality 這一段時等於關閉（照舊送第 N 幀）
+        self.frame_selector = FrameSelector(getattr(cfg, "frame_quality", None))
 
         # CSV log 跟影片放在同一個日期資料夾底下 (<root>/<日期>/csv_logs/)，
         # 以後要對照某一天的影片就不用再跨兩個目錄找。
@@ -392,7 +410,9 @@ class LogicEngine:
         標成「無內容」。
         """
         for tray_id, tray in self.trays.items():
-            if tray.order_seq is None and (tray.ticket is not None or tray.order_session_active):
+            if tray.order_seq is None and (
+                tray.ticket is not None or tray.stub is not None or tray.order_session_active
+            ):
                 tray.order_seq = _next_order_seq()
                 tray.order_begin_mono = time.monotonic()
                 tray.perf_start = LOOP_PROFILER.snapshot()
@@ -454,16 +474,18 @@ class LogicEngine:
     # ------------------------------------------------------------
     # 主要流程
     # ------------------------------------------------------------
-    def update(self, frame: np.ndarray, detections: List[Detection]):
+    def update(self, frame: np.ndarray, detections: List[Detection], frame_ts: Optional[float] = None):
         """
         1. 追蹤 tray盤 (餐盤)
         2. 分配並追蹤盤內的 ticket (訂單) 與 sticker (貼紙) 與 stub (客戶聯)，計算穩定度
         3. 依據狀態機生成 OCR Task
         4. 處理消失過久的 tray（截圖 + CSV log + 移除）
+        frame_ts = 這一幀的取像時間（time.time()），挑幀記在挑中的那一幀上（存檔檔名用）；不給 = 現在
         """
         ts_utc = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime())
         tray_movements: dict = {}
         self.debug_sheet.set_frame(frame)     # 醬料包裁切圖用；只留參考，update() 結束就放掉
+        frame_detections = detections         # mmrotate 原始結果（下面小傳票補框會換掉 detections），挑幀存 full_screen 標註檔用
 
         tray_dets: List[Detection] = []
         ticket_dets: List[Detection] = []
@@ -475,6 +497,7 @@ class LogicEngine:
             detections = enhance_stub_detections(
                 frame,
                 detections,
+                stub_cls_id=self.stub_cls_id,
                 stub_cls_name=stub_cls_name,
                 enable_candidate_fallback=self.stub_cfg.enable_candidate_fallback,
                 enable_full_image_fallback=self.stub_cfg.enable_full_image_fallback,
@@ -512,7 +535,9 @@ class LogicEngine:
         self.state_machine.resolve_wrong_item_removal(self.trays)
         self.state_machine.resolve_missing_extra_tickets(self.trays)
         self.state_machine.heartbeat_wrong_items(self.trays)
-        tasks = self.state_machine.generate_tasks(self.trays) # 一般貼紙:才需要送 OCR
+        # 一般貼紙 / 傳票才需要送 OCR：狀態機列出誰在等，FrameSelector 每幀打分、決定送哪一幀
+        tasks = self.frame_selector.select(frame, frame_detections,
+                                           self.state_machine.ocr_candidates(self.trays), frame_ts=frame_ts)
 
         # 訂單照片組：醬料包 / 錯誤品項移除走到 TRAY_COMPLETED 是在上面這幾行；排定的時間到了就拍
         self._check_completed_photos()
@@ -534,6 +559,7 @@ class LogicEngine:
         task_bbox: PolygonXYXY,
         target=None,
         ocr_meta: Optional[dict] = None,
+        ocr_frame: Optional[tuple] = None,
     ):
         """
         1. 處理 OCR 結果
@@ -541,6 +567,8 @@ class LogicEngine:
         3. 發布 mqtt 訊息
         target = 送出時 task["target"]（被讀的那個追蹤物件），沒有就退回用 task_bbox 找
         ocr_meta = {"seq": log 的 OCR#n, "xywhr": 送 OCR 時的旋轉框}：只給除錯總覽記錄用，不影響判定
+        ocr_frame = (全幀, 偵測結果, 取像時間)：挑幀挑中、這次 OCR 讀的那一幀（logic/frame_quality.py；
+                    挑幀關閉時 None）。這次讀完開單的話，訂單照片組的開始照存這一幀
         """
         self.debug_sheet.set_ocr_meta(ocr_meta)
         try:
@@ -551,29 +579,29 @@ class LogicEngine:
         finally:
             self.debug_sheet.set_ocr_meta(None)
 
-        # 訂單照片組的「開始」：主票剛確認（TICKET_READY 會設 order_started_mono），每筆只拍一次
+        # 訂單照片組的「開始」：主票或小傳票剛確認開單（TICKET_READY 會設 order_started_mono），每筆只拍一次
         tray = self.trays.get(tray_id)
-        if (self.order_photo is not None and item_type == "ticket" and tray is not None
+        if (self.order_photo is not None and item_type in ("ticket", "stub") and tray is not None
                 and tray.order_started_mono is not None and not tray.photo_started):
             tray.photo_started = True
-            self._call_order_photo("on_start", tray_id, tray.order_number)
+            self._call_order_photo("on_start", tray_id, tray.order_number, ocr_frame,
+                                   tray.start_time_str)   # 開單時設好，之後到寫 CSV 都不變
         self._check_completed_photos()   # 貼紙比對成功 → TRAY_COMPLETED 走的是這條
 
-        # === single 模式專屬修正 ===
-        # TicketReader.apply_ticket_result 解析失敗時，只會把
-        # stable_frames 歸零、state 打回 WAITING_TICKET，並不會把
-        # tray.ticket 設回 None（這在 tray 模式下沒問題，因為前端本來
-        # 就不是靠「ticket 被鎖定」這件事拿到觸發訊號）。
-        # 但 single 模式的 NEW_TRAY_DETECTED 是在 tray.ticket 從 None
-        # 變成有值時才會發送（見 SingleOrderTracker），如果失敗後
-        # tray.ticket 還留著舊物件，下次重新穩定就不會被當成「第一次
-        # 鎖定」，前端就收不到訊號、卡在等待單據。
-        # 這裡把它清成 None，讓下一次偵測穩定時視為重新鎖定，
-        # 自然重新觸發 NEW_TRAY_DETECTED。
-        if self.mode in ("single", "preset_roi") and item_type == "ticket":
+        if self.mode in ("single", "preset_roi"):
             tray = self.trays.get(tray_id)
-            if tray is not None and tray.ticket is not None and tray.state == TrayState.WAITING_TICKET:
-                tray.ticket = None
+            if item_type == "ticket":
+                if tray is not None and tray.ticket is not None and tray.state == TrayState.WAITING_TICKET:
+                    tray.ticket = None
+            elif item_type == "stub":
+                if (
+                    tray is not None
+                    and tray.stub is not None
+                    and tray.stub.item.is_checked
+                    and tray.stub.result is None
+                    and tray.state == TrayState.WAITING_TICKET
+                ):
+                    tray.stub = None
 
     # ------------------------------------------------------------
     # tray 消失後的收尾：截圖 + CSV log + 移除
@@ -601,7 +629,7 @@ class LogicEngine:
             or tray.expected_items
             or tray.checked_items
             or tray.confirmed_counts
-            or tray.wrong_item_history
+            or tray.wrong_counts
         )
 
     def _is_order_timed_out(self, tray, now_mono: float) -> bool:
@@ -637,14 +665,21 @@ class LogicEngine:
         """一筆訂單正常結束：有內容才寫 CSV -> remove_tray（停錄影 + tracker 重置）-> 超時就關接單閘門"""
         tray = self.trays[tray_id]
 
+        # 副票（不是開單那一類的傳票）自己當主票會不會完成：只寫 log，不影響 CSV 與前端
+        try:
+            self.state_machine.log_secondary_outcome(tray_id, tray)
+        except Exception as e:
+            logger.warning(f"[副票][結束] tray={tray_id} 計算失敗（略過）: {e!r}")
+
         if self._has_order_content(tray):
             row = self._build_csv_row(tray_id, tray, frame, ts_utc)
             self.csv.log(row)
             self._finalize_debug_sheet(tray_id, tray, row, timed_out)
             # 一定要在 remove_tray 之前：那裡會發重置事件，App 會清掉畫面。
             # OK / NGtoOK 的最終照在完成時就排定了，這裡只拍 NG（或完成後馬上收尾、還沒拍到的）
+            # start_time 用剛寫進 CSV 的那個字串：Dashboard 用 店代號 + 單號 + start_time 對到這筆訂單
             self._call_order_photo("on_close", tray_id, tray.order_number, row["final_status"],
-                                   tray.photo_completed)
+                                   tray.photo_completed, row["start_time"])
             result = row["final_status"]
             for key, label in (("missing_item", "缺"), ("wrong_item", "錯誤")):
                 if row[key]:
@@ -671,18 +706,33 @@ class LogicEngine:
         結果的判法跟 _build_csv_row 的 final_status 一樣。"""
         if self.order_photo is None:
             return
+        self._check_wrong_item_photos()
         for tray_id, tray in self.trays.items():
             done = tray.state == TrayState.COMPLETED
             if done and not tray.photo_completed:
                 tray.photo_completed = True
                 self._call_order_photo("on_completed", tray_id, tray.order_number,
-                                       "NGtoOK" if tray.ever_had_wrong_item else "OK")
+                                       "NGtoOK" if tray.ever_had_wrong_item else "OK",
+                                       tray.start_time_str)   # = 之後寫進 CSV 的 start_time
             elif not done:
                 # 退回未完成、或被 reset 換成新的 Tray（新 Tray 的 photo_completed 本來就是 False）：
                 # 還沒拍的那組都取消，免得在已清空的畫面上拍
                 tray.photo_completed = False
                 self._call_order_photo("on_reverted", tray_id)
         self._call_order_photo("prune", set(self.trays))   # tray 模式整個 tray 被刪掉的
+
+    def _check_wrong_item_photos(self) -> None:
+        """錯誤品項的 NG UI 截圖：某個錯誤品名「同時在畫面上」的最高張數（tray.wrong_counts，CSV 同一個數字）
+        往上加時，請 App 截一次 UI（App 這時會跳錯誤 pop-up）。同一張貼紙被遮住再出現、被移動，
+        wrong_counts 不會加，所以不會重複截。Unknown 不算進 wrong_counts，不截。
+        跟 _check_completed_photos 一樣只看 tray 上的數字，錯誤品項成立的每條路徑（OCR / 醬料包）都不用各自掛。"""
+        for tray_id, tray in self.trays.items():
+            grown = [(name, count) for name, count in tray.wrong_counts.items()
+                     if count > tray.photo_wrong_counts.get(name, 0)]
+            if not grown:
+                continue
+            tray.photo_wrong_counts.update(grown)
+            self._call_order_photo("on_wrong_item", tray_id, tray.order_number, tray.start_time_str, grown)
 
     def _call_order_photo(self, method: str, *args) -> None:
         """照片組只是紀錄，出錯不能影響訂單收尾"""
@@ -766,8 +816,9 @@ class LogicEngine:
         missing_counts = expected_counts - achieved_counts
         missing_list = [{item: count} for item, count in missing_counts.items()]
 
-        wrong_counts = Counter(tray.wrong_item_history)
-        wrong_list = [{item: count} for item, count in wrong_counts.items()]
+        # 錯誤品項記的也是「同時在畫面上」的歷史最高張數（Tray.wrong_counts），
+        # 跟 achieved_counts 同一種算法：遮擋、移動造成的重新成立不會重複計數
+        wrong_list = [{item: count} for item, count in tray.wrong_counts.items()]
 
         final_status = (
             "NGtoOK" if tray.state == TrayState.COMPLETED and tray.ever_had_wrong_item
