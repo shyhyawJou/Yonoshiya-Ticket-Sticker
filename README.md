@@ -24,6 +24,27 @@ mosquitto_pub -h 127.0.0.1 -p 1883 -t "ocr/v1/cmd/reset" -m '{"tray_id": "single
 > time.sleep(2)"
 > ```
 
+# 匯出相機參數快照
+
+```
+ocr/v1/cmd/camera_xml  {"action": "export"}
+```
+
+把海康相機目前的參數存到
+`<camera_xml.root_dir>/camera_features_YYYYMMDD.xml`。資料夾由 `config.yaml` 的 `camera_xml.root_dir` 決定
+- 同一天重複下指令，後存的蓋掉前面的；不同日期的舊檔不會清。
+
+機器上沒有 `mosquitto_pub`，用 python3 + paho：
+
+```sh
+python3 -c "
+import paho.mqtt.client as mqtt, json, time
+c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+c.connect('127.0.0.1', 1883, 10); c.loop_start()
+c.publish('ocr/v1/cmd/camera_xml', json.dumps({'action':'export'}), qos=1)
+time.sleep(2)"
+```
+
 # 預設 ROI 設定 (cmd/preset_roi)
 
 App 設定、AI 落地：App 只送指令不寫檔，現值一律由 AI 寫回 `tasks/ocr/<profile>/config.yaml`，
