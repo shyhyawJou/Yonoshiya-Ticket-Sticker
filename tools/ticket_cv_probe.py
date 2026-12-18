@@ -147,7 +147,9 @@ def main():
     if args.frames:
         from mmr_engine import Rotated_RTMDET
         mmr = Rotated_RTMDET(path=cfg.runtime.model.object_det, classes=[c.name for c in cfg.classes],
-                             conf_thresh=0.5, iou_thresh=0.4)
+                             conf_thresh=0.5, iou_thresh=0.4,
+                             input_wh=cfg.runtime.model.object_det_input_wh,
+                             pad_mode=cfg.runtime.model.object_det_pad)
 
     summary = []
     for p in sorted(p for g in args.inputs for p in glob.glob(g)):

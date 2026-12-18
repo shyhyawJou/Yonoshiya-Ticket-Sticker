@@ -102,7 +102,9 @@ class TaskContext:
             path=cfg.runtime.model.object_det,
             classes=class_names,
             conf_thresh=cfg.thresholds.ai_conf,
-            iou_thresh=cfg.thresholds.ai_iou
+            iou_thresh=cfg.thresholds.ai_iou,
+            input_wh=cfg.runtime.model.object_det_input_wh,
+            pad_mode=cfg.runtime.model.object_det_pad,
         )
 
         # --- init logic engine ---

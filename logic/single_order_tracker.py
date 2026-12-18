@@ -10,6 +10,7 @@ from logic.geometry import iou_poly_poly, is_center_in_polygon, PolygonXYXY, get
 from logic.models import Stub, Tray, TrackedItem, TrayState, note_seen_together
 from logic.known_class_items import STABLE_CONFIRM_CLASSES
 from logic.readers.cancellations import paper_contributes
+from logic.readers.paper_retry import is_given_up
 from logic.sticker_pending_buffer import StickerPendingBuffer
 
 from utils.clip_video import get_now_iso_str
@@ -376,12 +377,12 @@ class SingleOrderTracker:
 
             if tray.ticket is None:
                 was_empty = (tray.stub is None)
-                tray.ticket = TrackedItem(bbox=t_rect, xywhr=t_xywhr)
+                tray.ticket = TrackedItem(bbox=t_rect, xywhr=t_xywhr, cls_name=getattr(d, "cls_name", "order_ticket"))
                 if was_empty:
                     self._publish_new_order_detected()
                 primary_seen_this_frame = True
             else:
-                new_et = TrackedItem(bbox=t_rect, xywhr=t_xywhr)
+                new_et = TrackedItem(bbox=t_rect, xywhr=t_xywhr, cls_name=getattr(d, "cls_name", "order_ticket"))
                 tray.extra_tickets.append(new_et)
                 matched_extra_tickets.add(id(new_et))
                 logger.info("[single_order] 偵測到疑似第二張同單號訂單，開始追蹤穩定度")
@@ -576,8 +577,11 @@ class SingleOrderTracker:
                 if was_empty:
                     self._publish_new_order_detected()
             elif (not primary_seen and tray.stub.result is None
-                    and not tray.stub.item.is_ocr_busy and not tray.stub.item.is_checked):
-                # 主位那張還沒讀出內容就換了位置：直接搬到新位置重新累積（同一張被移動）
+                    and not tray.stub.item.is_ocr_busy and not tray.stub.item.is_checked
+                    and not is_given_up(tray.stub.item)):
+                # 主位那張還沒讀出內容就換了位置：直接搬到新位置重新累積（同一張被移動）。
+                # 讀不出內容而放下的那張不算（readers/paper_retry.py）：它被手遮住的這一幀出現的
+                # 是別張紙，搬過去會把它的失敗次數連同位置一起丟掉，新的那張進候選、由輪替接手
                 tray.stub = self._new_stub(d)
                 primary_seen = True
             else:
@@ -618,8 +622,10 @@ class SingleOrderTracker:
                     cur.missing_count += 1
                 if tray.stub.result is None and cur.missing_count > self.sticker_missing_frame:
                     # 還沒讀出內容就離開：放掉主位；有還沒讀過的候選就讓它遞補
+                    # （沒放下的優先、出現最早的先；都放下過的話由 readers/paper_retry.py 給它再讀一次）
                     tray.stub = None
-                    waiting = next((es for es in tray.extra_stubs if not es.item.is_ticket_merged), None)
+                    waiting = min((es for es in tray.extra_stubs if not es.item.is_ticket_merged),
+                                  key=lambda es: (is_given_up(es.item), es.item.first_seen_mono), default=None)
                     if waiting is not None:
                         tray.extra_stubs.remove(waiting)
                         tray.stub = waiting

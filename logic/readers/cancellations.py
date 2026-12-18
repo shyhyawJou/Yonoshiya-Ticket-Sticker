@@ -24,6 +24,11 @@ readers/cancellations.py
 
 取消前已經核對、放在桌上的貼紙，比扣完的需求多出來的，改報錯誤品項（flag_excess_stickers）：跟
 「已經放夠還多放一份」同一個規則（2026-12-09 使用者決定）。
+
+總開關 AUTO_DEDUCT：v3.6.0 先關掉（2026-12-11 會議：等客戶回覆），2026-12-15 使用者決定打開，
+v3.6.1 起使用。關閉（False）時 to_cancel_qty 不轉負數，取消列照讀到的數量當一般品項送前端、要求核對；
+parsed_items 裡就沒有負數，上面這些扣除 / 重算 / 多的報錯誤品項 / 補完成判定全部不會觸發，
+認段落標題（▲▲取消▲▲ 不會被當成品項）和小傳票拿掉「消」記號照舊。要關掉只改這個常數。
 """
 
 from __future__ import annotations
@@ -35,6 +40,9 @@ from typing import List, Optional, Sequence, Tuple
 from loguru import logger
 
 from logic.models import Tray, TrayState
+
+# 取消品項自動從訂單扣除的總開關（見模組說明）。False = 取消列當一般品項（v3.6.0 的行為）
+AUTO_DEDUCT = True
 
 
 def is_cancel(qty) -> bool:
@@ -200,9 +208,15 @@ def check_completed(requirements, bus, tray: Tray, tray_id: str, why: str) -> bo
     return True
 
 
-def to_cancel_qty(qty: Optional[int], label: str) -> int:
-    """parser 用：取消列的數量轉成負數；讀不到當 1 份（見模組說明）"""
+def to_cancel_qty(qty: Optional[int], label: str) -> Optional[int]:
+    """parser 用：取消列的數量轉成負數；讀不到當 1 份（見模組說明）。
+    AUTO_DEDUCT 關閉時原樣回傳（正數或 None），取消列當一般品項。"""
+    if not AUTO_DEDUCT:
+        logger.info(f"[取消品項] {label}×{qty if qty is not None else '?'} 在取消段落，"
+                    f"自動扣除暫停中 → 照一般品項送前端")
+        return qty
     if qty is None or int(qty) <= 0:
         logger.warning(f"[取消品項] {label} 數量讀不到，當作取消 1 份")
         return -1
+    logger.info(f"[取消品項] {label}×{int(qty)} 在取消段落 → 從訂單扣掉")
     return -int(qty)

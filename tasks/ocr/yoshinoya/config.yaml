@@ -9,10 +9,16 @@ mqtt:
     session: v1
 runtime:
     model:
-        object_det: ../mmr_11cls_v01_06_01.dla
-        ocr_det: ../yoshi_det_v01_10.dla
-        ocr_cls: ../yoshi_cls_v04_01.dla
-        ocr_rec: ../yoshi_rec_v01_14_01.dla
+        object_det: ../mmr_11cls_v01_07_640x640.dla
+        # 物件偵測模型的輸入尺寸，要跟 .dla 轉檔時一樣（一個數字 = 正方形，或 [寬, 高]，32 的倍數）。
+        # 換模型時一起改；對不上啟動時會直接報錯（不寫 = 448）
+        object_det_input_size: 640
+        # 縮圖後的補邊方式，要跟訓練時一樣：top_left = 圖貼左上、往右下補（mmdet Pad，訓練用的）；
+        # center = 置中、上下平均補（2026-12-11 以前寫死的）。補的顏色都是灰 114。不寫 = center
+        object_det_pad: top_left
+        ocr_det: ../yoshi_det_v01_12.dla
+        ocr_cls: ../yoshi_cls_v01_05.dla
+        ocr_rec: ../yoshi_rec_v01_15_01.dla
         text: ./japan_dict.txt
     camera:
         source: 0
@@ -48,6 +54,11 @@ stability:
 order_guard:
     timeout_sec: 600
     max_item_qty: 20
+    # 大傳票連續讀幾次都沒讀出有效內容（沒品項 / 內容異常 / 候選票單號對不上）就先放下這張、換 ROI 內別張讀
+    # （logic/readers/paper_retry.py；ROI 裡只有它一張就照舊一直重讀）。小傳票用 stub_ticket.yaml 的 max_attempts
+    ticket_max_attempts: 2
+    # 放下的傳票（大小都算）被挪動、中心離開放下時的位置超過框短邊的這個比例，就再讀一次
+    retry_moved_ratio: 0.2
 # 串流畫面上的狀態提示（manager/status_screen.py，開機一開始就讀，改了要重啟）。不寫這段 = 兩個都關
 #   enabled        開機等待校時 / 載入模型 / APU 異常重開倒數 / 模型載入失敗時推英文狀態畫面。
 #                  false = 舊行為：相機起來前串流不存在（App 黑畫面），載入失敗直接結束、由 service 重啟
@@ -60,7 +71,7 @@ status_screen:
 # 最終狀態同時請 App 截 UI（ocr/v1/app/cmd/screenshot）。OK / NGtoOK 在完成時拍，NG 在收尾時拍。不寫這段 = 關閉
 order_photo:
     enabled: true
-    ui_screenshot: false
+    ui_screenshot: true
     completed_delay_ms: 500 # 完成（TRAY_COMPLETED）後等多久才拍（App 要時間重畫）
     hold_events_ms: 300     # NG 收尾時，截圖指令送出後重置事件延後幾毫秒才發（App 先截到最終畫面）
     wrong_item_screenshot: true # 錯誤品項最高張數往上加時（App 跳 pop-up）也請 App 截 UI（要 ui_screenshot 開）
@@ -79,9 +90,13 @@ frame_quality:
     # min_sharpness = 清晰度（Laplacian 變異數）下限；max_overexposed = 過曝像素比例上限（0.05 = 5%）
     # 門檻看 log [OCR#n ■ …] 那行的「挑幀 清晰度 …」對照 OCR 成敗來定
     classes:
+        # 2026-12-16：大傳票過曝門檻 0.75。現場 465 張大傳票框內過曝比例（灰階 >= 250）p99 = 0.2%；
+        # 20261206 早上陽光直射那張 88.6%，表格框線洗掉、CV 找不到表格、「1 ☆並」讀成 並×11；
+        # 20261113 整個畫面偏亮那張 65.8% 照樣讀對（框線還在），所以門檻不能再低。
+        # 門檻只會在穩定期間挑一張沒過曝的幀，一直過曝的話 timeout_sec 後照樣送最好的那幀 + WARNING（使用者決定）
         order_ticket:
             min_sharpness: 0
-            max_overexposed: 0
+            max_overexposed: 0.75
         small_order_ticket:
             min_sharpness: 0
             max_overexposed: 0
@@ -234,6 +249,10 @@ cloud_upload:
     - full_screen
     module_dir: aibox_uploader
     retry_sec: 300
+# 即時訂單上傳：收單時把寫進 CSV 的同一列發到 ocr/v1/events/order_closed，App 收到後即時送 Dashboard。
+# 晚上的 CSV 上傳照舊（同一筆的 start_time 一樣，Dashboard 認成同一筆）。false = 不發、只寫 CSV。不寫 = 關閉
+realtime_order:
+    enabled: true
 ticket_cv_assist: true
 
 ocr_rec_save:

@@ -45,6 +45,7 @@ from logic.readers import secondary
 from logic.readers.base import TicketParser, find_task_item
 from logic.readers.candidates import SECONDARY_MAX_READS
 from logic.readers.debug_hooks import ReaderDebugHooks
+from logic.readers.paper_retry import PaperRetry, is_given_up
 from logic.readers.sticker import StickerReader, blocks_completion
 from logic.readers.sticker_matcher import StickerMatcher
 from logic.readers.stub import StubReader
@@ -88,6 +89,8 @@ class TrayStateMachine:
         date_label=None,
         sticker_settle_frame: int = 0,
         ticket_index=None,
+        ticket_max_attempts: int = 2,
+        retry_moved_ratio: float = 0.2,
     ):
         from logic.known_class_items import CLASS_TO_ITEM_NAME
         self.object_class_items = dict(CLASS_TO_ITEM_NAME if object_class_items is None else object_class_items)
@@ -125,6 +128,7 @@ class TrayStateMachine:
         self.ticket_reader = TicketReader(
             bus, order_parser, self.requirements,
             max_item_qty=max_item_qty, on_recording_start=self.on_recording_start,
+            max_attempts=ticket_max_attempts,
         )
         self.sticker_reader = StickerReader(
             bus, sticker_matcher, self.requirements,
@@ -157,6 +161,24 @@ class TrayStateMachine:
         self.ticket_reader.debug = self.debug_hooks
         self.sticker_reader.debug = self.debug_hooks
         self.stub_reader.debug = self.debug_hooks
+
+        # 讀了 N 次都沒內容的傳票：放下、換 ROI 內別張、被挪動再讀一次（readers/paper_retry.py）
+        self.paper_retry = PaperRetry(
+            ticket_max_attempts=self.ticket_reader.max_attempts,
+            stub_max_attempts=lambda: getattr(getattr(self.stub_parser, "cfg", None), "max_attempts", 3),
+            moved_ratio=retry_moved_ratio,
+        )
+        logger.info(
+            f"[傳票輪替] 大傳票讀 {self.ticket_reader.max_attempts} 次、小傳票讀 "
+            f"{self.paper_retry.stub_max_attempts if stub_parser is not None else '-'} 次都沒內容就先放下、"
+            f"換 ROI 內別張；放下的紙被挪動超過框短邊 {retry_moved_ratio:.0%} 再讀一次"
+        )
+
+    def rotate_failed_papers(self, trays: Dict[str, Tray]) -> None:
+        """每幀、列 OCR 候選之前：讀不出內容而放下的傳票被挪動就再讀一次；還沒開單時主位放下了
+        就換 ROI 內別張（readers/paper_retry.py）"""
+        for tray_id, tray in trays.items():
+            self.paper_retry.step(tray_id, tray, stub_enabled=self.stub_parser is not None)
 
     @property
     def stub_display_only_enabled(self) -> bool:
@@ -294,7 +316,7 @@ class TrayStateMachine:
                 continue   # 小傳票展示模式：開單後什麼都不再讀
 
             if tray.state == TrayState.WAITING_TICKET:
-                if tray.ticket and not tray.ticket.is_ocr_busy:
+                if tray.ticket and not tray.ticket.is_ocr_busy and not is_given_up(tray.ticket):
                     add(tray.ticket, {
                         "tray_id": tray.id,
                         "type": "ticket",
@@ -327,6 +349,7 @@ class TrayStateMachine:
             # 小傳票開的單：主位大傳票是副票。訂單已經進 WAITING_STICKERS，上面那條不會送它
             if (ticket_secondary and tray.ticket is not None
                     and not tray.ticket.is_checked and not tray.ticket.is_ocr_busy
+                    and not is_given_up(tray.ticket)
                     and tray.ticket.ocr_reads < SECONDARY_MAX_READS):
                 add(tray.ticket, {
                     "tray_id": tray.id,
@@ -341,7 +364,7 @@ class TrayStateMachine:
             # 都要繼續看有沒有穩定夠帧、還沒處理過的候選，送去 OCR 判斷單號
             if tray.state in (TrayState.WAITING_STICKERS, TrayState.CHECKING_STICKERS, TrayState.COMPLETED):
                 for et in tray.extra_tickets:
-                    if not et.is_ocr_busy and not et.is_ticket_merged:
+                    if not et.is_ocr_busy and not et.is_ticket_merged and not is_given_up(et):
                         add(et, {
                             "tray_id": tray.id, "type": "ticket_extra",
                             "bbox": et.bbox, "xywhr": et.xywhr, "cls_name": et.cls_name,
@@ -352,7 +375,7 @@ class TrayStateMachine:
                     need = max(1, self.stub_parser.cfg.stable_frames)
                     for es in tray.extra_stubs:
                         it = es.item
-                        if not it.is_ocr_busy and not it.is_ticket_merged:
+                        if not it.is_ocr_busy and not it.is_ticket_merged and not is_given_up(it):
                             add(it, {
                                 "tray_id": tray.id, "type": "stub_extra",
                                 "bbox": it.bbox, "xywhr": it.xywhr, "cls_name": it.cls_name,
@@ -369,6 +392,7 @@ class TrayStateMachine:
                 if (
                     not it.is_ocr_busy
                     and not it.is_checked
+                    and not is_given_up(it)
                     and stub.result is None
                     and stub.attempts < max_att
                 ):

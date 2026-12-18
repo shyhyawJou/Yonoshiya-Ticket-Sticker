@@ -5,6 +5,7 @@ import numpy as np
 from AI import RTMDET
 from utils import dla_guard
 from utils.schema import Detection
+from utils.canvas import Canvas
 from typing import List, Tuple
 from loguru import logger
 
@@ -12,19 +13,38 @@ from loguru import logger
 # main class
 # ---------------------------
 
+# 縮圖後補邊的方式（config.yaml runtime.model.object_det_pad），要跟訓練時一樣：
+#   center   — 圖置中，兩側平均補（相機是橫的 → 上下各補一半）。2026-12-11 以前寫死的做法
+#   top_left — 圖貼左上，往右、往下補（mmdet Pad 的做法，訓練就是這樣）
+# 補的顏色兩種都是灰 114
+PAD_MODES = ("center", "top_left")
+
+
 class Rotated_RTMDET:
     def __init__(self,
                  path: str,
                  classes: List[str],
                  conf_thresh=0.5,
                  iou_thresh=0.35,
-                 partial_agnostic_ids: Tuple[int, ...] = (3, 4, 5, 6, 7, 8)) -> None:
+                 partial_agnostic_ids: Tuple[int, ...] = (3, 4, 5, 6, 7, 8),
+                 input_wh: Tuple[int, int] = (448, 448),
+                 pad_mode: str = "center") -> None:
 
+        if pad_mode not in PAD_MODES:
+            raise ValueError(f"物件偵測補邊方式 pad_mode={pad_mode!r} 不認得，只能是 {PAD_MODES}")
         # 經 dla_guard：檔案有問題只記 log，檔案正常卻載不進去（APU 沒起來）才重開機
         self.model = dla_guard.load(RTMDET, path, "物件偵測 RTMDET")
-        self.input_wh = [448, 448]
+        self.path = path
+        # 輸入尺寸 (寬, 高) 由 config.yaml 的 runtime.model.object_det_input_size 給，
+        # 要跟 .dla 一樣：AI.RTMDET 查不到模型的輸入形狀，餵錯也不會報錯（見 _check_input_size）
+        self.input_wh = [int(input_wh[0]), int(input_wh[1])]
+        # 補邊方式，_preprocess 放圖與 _scale_boxes 扣回補邊都看它（見 PAD_MODES）
+        self.pad_mode = pad_mode
         self.mean = np.asarray([103.53, 116.28, 123.675], 'float32')
-        self.std = np.asarray([57.375, 57.12, 58.395], 'float32')     
+        self.std = np.asarray([57.375, 57.12, 58.395], 'float32')
+        # _preprocess 用：(x - mean) / std 改寫成 x * (1/std) - mean/std，在 float32 上就地算
+        self._inv_std = (1 / self.std).astype('float32')
+        self._mean_over_std = (self.mean / self.std).astype('float32')
         self.classes = classes
         self.nc = len(self.classes)
         self.fix_color = True
@@ -65,9 +85,36 @@ class Rotated_RTMDET:
         self._warmup()
 
     def _warmup(self):
+        self._check_input_size()
         x = np.random.randn(1, self.input_wh[1], self.input_wh[0], 3).astype('float32')
         for _ in range(2):
             self.model.run(x)
+
+    def _check_input_size(self):
+        """設定的輸入尺寸跟模型對不上就直接報錯。
+
+        AI.RTMDET.run() 不檢查輸入大小（2026-12-10 在 G720 上試的）：
+          * 輸入比模型小 → segfault（448 的設定載 640 模型，warmup 就當掉，service 一直重啟、log 沒有原因）
+          * 輸入比模型大 → 只讀前面那段，不報錯，偵測結果是錯的
+        所以先餵一塊長寬各兩倍的輸入（比模型大就不會當），用輸出長度算出模型真正的 anchor 數，
+        跟設定尺寸算出來的比。輸出 = anchor 數 × (類別數 + 4 距離 + 1 角度)。
+        """
+        w, h = self.input_wh
+        probe = np.zeros((1, 2 * h, 2 * w, 3), 'float32')
+        out_len = int(self.model.run(probe).size)
+        per_anchor = self.nc + 5
+        expected = self.grids.shape[0] * per_anchor
+        if out_len == expected:
+            return
+        anchors = out_len / per_anchor
+        # 正方形模型：anchor 數 = 邊長² × (1/8² + 1/16² + 1/32²) = 邊長² × 21/1024
+        side = math.sqrt(anchors * 1024 / 21) if anchors > 0 else 0
+        guess = f"，看起來是 {round(side)}×{round(side)}" if abs(side - round(side)) < 1e-6 else ""
+        raise ValueError(
+            f"物件偵測模型 {self.path} 的輸出長度 {out_len}（{anchors:g} 個 anchor × {per_anchor}）"
+            f"跟設定的輸入尺寸 {w}×{h}（應為 {expected}）對不上{guess}。"
+            f"請把 config.yaml 的 runtime.model.object_det_input_size 改成模型轉檔時的尺寸"
+        )
 
     # --------
     # preprocess
@@ -79,17 +126,22 @@ class Rotated_RTMDET:
         scale = min(scale_w, scale_h)
         new_h, new_w = int(h * scale), int(w * scale)
 
-        if scale_w < scale_h:
+        if self.pad_mode == "top_left":
+            dx, dy = 0, 0                       # 貼左上，右邊 / 下面補
+        elif scale_w < scale_h:
             dx, dy = [0, (dst_h - new_h) // 2]  # x, y
         else:
             dx, dy = [(dst_w - new_w) // 2, 0]  # x, y
-        
+
         img = cv2.resize(img, (new_w, new_h))
         x = np.full((dst_h, dst_w, 3), 114, 'uint8')
         x[dy : dy + new_h, dx : dx + new_w] = img
-        x = (x - self.mean) / self.std
-        x = x[None].astype('float32')
-        return x
+        # 正規化在 float32 上就地算（2026-12-15）：以前 (x - mean) / std 每步都產生一個新的暫存陣列，
+        # 最後再 astype 一次，640 時 9.7 ms；現在 5.5 ms，跟以前的結果最多差 2.4e-7（G720 實測）
+        x = x.astype(np.float32)
+        x *= self._inv_std
+        x -= self._mean_over_std
+        return x[None]
 
     # --------
     # postprocess
@@ -116,47 +168,32 @@ class Rotated_RTMDET:
     # --------
     # plot
     # --------
-    def _plot(self, boxes, scores, cls_ids, img_bgr, show_box):
-        out = img_bgr.copy()
-        order = np.argsort(scores)
-        h, w = img_bgr.shape[:2]
-
-        for i in order:
-            pts = np.array(boxes[i], dtype=np.int32)
-            sc = float(scores[i])
+    def draw_detections(self, canvas: Canvas, boxes, scores, cls_ids) -> None:
+        """把偵測框與「類別 分數」標籤畫到 canvas 上（boxes 是全幀座標，canvas 負責換算）。
+        分數低的先畫、高的蓋在上面。線寬 / 字級是全幀時的值，縮圖畫布會跟著縮。"""
+        for i in np.argsort(np.asarray(scores)):
+            pts = np.asarray(boxes[i], dtype=np.float32).reshape(-1, 2)
             cid = int(cls_ids[i])
+            color = self.colors[cid % self.nc]
+            canvas.polylines([pts], True, color, 5)
+            name = self.classes[cid] if 0 <= cid < self.nc else str(cid)
+            canvas.text(f"{name} {float(scores[i]):.2f}", (float(pts[:, 0].min()), float(pts[:, 1].min())),
+                        1, (255, 255, 255), 5, bg_color=color)
 
-            if show_box:
-                color = self.colors[cid % self.nc]
-                cv2.polylines(out, [pts.reshape((-1, 1, 2))], isClosed=True, color=color, thickness=5)
-
-                font = cv2.FONT_HERSHEY_SIMPLEX
-                font_scale = 1
-                font_thickness = 5
-                name = self.classes[cid] if 0 <= cid < self.nc else str(cid)
-                label = f"{name} {sc:.2f}"
-
-                anchor_x = int(np.min(pts[:, 0]))
-                anchor_y = int(np.min(pts[:, 1]))
-                (text_width, text_height), baseline = cv2.getTextSize(label, font, font_scale, font_thickness)
-
-                rect_top_left = (anchor_x, anchor_y - text_height - baseline)
-                rect_bottom_right = (anchor_x + text_width, anchor_y)
-                rect_top_left = (rect_top_left[0], max(0, rect_top_left[1]))
-                text_origin = (anchor_x, anchor_y - baseline)
-
-                # 繪製文字背景框
-                cv2.rectangle(out, rect_top_left, rect_bottom_right, color, -1)            
-                cv2.putText(out, label, text_origin, font, font_scale,
-                            (255, 255, 255), font_thickness, cv2.LINE_AA)
-
-        return out
+    def _plot(self, boxes, scores, cls_ids, img_bgr, show_box):
+        """原圖大小的疊圖（copy 一份，不動 img_bgr）。主迴圈不用這個：它先縮成串流大小再畫，見 utils/canvas.py"""
+        canvas = Canvas(img_bgr)
+        if show_box:
+            self.draw_detections(canvas, boxes, scores, cls_ids)
+        return canvas.img
 
 
     # --------
     # api
     # --------
-    def detect(self, img, show_box: bool):
+    def detect(self, img, show_box: bool, plot: bool = True):
+        """回傳 (疊圖, detections)。plot=False 不畫、疊圖回傳 None：app.py 主迴圈之後在
+        串流大小的畫布上自己畫（draw_detections），省掉原圖 copy 與在 4K 上畫框的時間"""
         # 各段耗時 (ms)，app.py 主迴圈彙總成 [效能] 那行
         t0 = time.perf_counter()
         x = self._preprocess(img)[0]
@@ -170,12 +207,13 @@ class Rotated_RTMDET:
         xywhr, boxes, scores, cls_ids = self._postprocess(y, img.shape)
         t3 = time.perf_counter()
 
-        out = self._plot(boxes, scores, cls_ids, img, show_box)
+        out = self._plot(boxes, scores, cls_ids, img, show_box) if plot else None
         t4 = time.perf_counter()
         self.last_timing = {
-            "mmr_pre": 1000 * (t1 - t0), "mmr_infer": 1000 * (t2 - t1),
-            "mmr_post": 1000 * (t3 - t2), "mmr_plot": 1000 * (t4 - t3),
+            "mmr_pre": 1000 * (t1 - t0), "mmr_infer": 1000 * (t2 - t1), "mmr_post": 1000 * (t3 - t2),
         }
+        if plot:    # plot=False 時畫框的時間由呼叫端量（app.py 在畫布上畫完自己填 mmr_plot）
+            self.last_timing["mmr_plot"] = 1000 * (t4 - t3)
 
         detections: List[Detection] = []
         for r, b, s, c in zip(xywhr, boxes, scores, cls_ids):          
@@ -235,12 +273,15 @@ class Rotated_RTMDET:
             print('Not yet implemented.')
  
     def _scale_boxes(self, img1_shape, boxes, img0_shape, ratio_pad=None, padding=True, xywh=False):
-        if ratio_pad is None: 
-            gain = min(img1_shape[0] / img0_shape[0], img1_shape[1] / img0_shape[1])  
-            pad = (
-                round((img1_shape[1] - img0_shape[1] * gain) / 2 - 0.1),
-                round((img1_shape[0] - img0_shape[0] * gain) / 2 - 0.1),
-            ) 
+        if ratio_pad is None:
+            gain = min(img1_shape[0] / img0_shape[0], img1_shape[1] / img0_shape[1])
+            if self.pad_mode == "top_left":
+                pad = (0, 0)    # 圖貼左上，座標不用扣補邊（跟 _preprocess 一致）
+            else:
+                pad = (
+                    round((img1_shape[1] - img0_shape[1] * gain) / 2 - 0.1),
+                    round((img1_shape[0] - img0_shape[0] * gain) / 2 - 0.1),
+                )
         else:
             gain = ratio_pad[0][0]
             pad = ratio_pad[1]

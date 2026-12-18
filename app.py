@@ -27,6 +27,7 @@ from depth import ORBBEC_CAMERA
 from manager.camera_controller import CameraController
 from manager.task_context import TaskContext
 from manager.overlay_renderer import OverlayRenderer
+from utils.canvas import Canvas
 from manager.command_dispatcher import CommandDispatcher
 from manager.cloud_uploader import CloudUploader
 from manager.status_screen import (StatusScreen, read_stream_settings, draw_center_warning,
@@ -703,7 +704,8 @@ class StreamManager:
                     self._save_ocr_rec(logic, ocr_result, metadata)
                 t_now = time.perf_counter(); stage["apply"] = 1000 * (t_now - t_prev); t_prev = t_now
 
-                out, detections = mmr.detect(frame, self.show_box)
+                # 這裡不畫框（plot=False）：框留到最後畫在已縮成串流大小的畫布上，見下面「疊圖」
+                _, detections = mmr.detect(frame, self.show_box, plot=False)
                 self.tmp_detections = detections          # 之後這一輪存 full_screen 時，標註檔要寫這一幀的偵測結果
                 stage.update(getattr(mmr, "last_timing", None) or {})
                 t_prev = time.perf_counter()
@@ -790,27 +792,40 @@ class StreamManager:
                 with self.data_lock:
                     current_ocr_data = self.ocr_data
 
-                out, keep_ocr_data = overlay.draw(out, current_ocr_data)
+                # 疊圖：先把相機全幀縮成要送出去的大小，再畫偵測框 / ROI / OCR 框（utils/canvas.py）。
+                # 以前在 4024×3036 原圖上 copy、畫完才縮成 stream_size，16 個物件光畫框就 ~20 ms。
+                # detect 模式輸出 stream_size；setting 模式（App 看對焦）照舊送原始解析度。
+                # 接深度相機時 RGB 只佔左半寬、右半是深度圖（跟以前一樣）
+                if self.stream_mode == "detect":
+                    out_w, out_h = int(self.stream_size[0]), int(self.stream_size[1])
+                else:
+                    out_w, out_h = frame.shape[1], frame.shape[0]
+                rgb_w = out_w // 2 if depth_frame is not None else out_w
+                # 錄影用的 record_frame 跟畫布同大小時（detect 模式、stream_size = video_record_size）
+                # 直接 copy 它，不再從 4K 縮第二次（2026-12-15，每幀省 4～6 ms）
+                canvas = Canvas(frame, (rgb_w, out_h), scaled=record_frame)
+                if self.show_box:
+                    mmr.draw_detections(canvas, [d.xyxy for d in detections],
+                                        [d.conf for d in detections], [d.cls_id for d in detections])
+                t_now = time.perf_counter(); stage["mmr_plot"] = 1000 * (t_now - t_prev); t_prev = t_now
+
+                keep_ocr_data = overlay.draw(canvas, current_ocr_data)
                 if not keep_ocr_data:
                     with self.data_lock:
                         self.ocr_data = None
 
-                # 合併
-                if out is not None and depth_frame is not None:
-                    w = self.task.cfg.runtime.camera.width // 2
-                    h = self.task.cfg.runtime.camera.height
-                    out_depth = self.depth_cam.draw(depth_frame)
-                    out = cv2.resize(out, (w, h))
-                    out_depth = cv2.resize(out_depth, (w, h))
-                    out = np.concatenate([out, out_depth], 1)
-
                 if self.show_fps:
-                    if depth_frame is not None:
-                        w = self.task.cfg.runtime.camera.width // 2
-                        h = self.task.cfg.runtime.camera.height
-                        cv2.putText(out, display_fps, (w - 650, h - 350), cv2.FONT_HERSHEY_SIMPLEX, 4, (194, 244, 255), 4)
-                    else:
-                        cv2.putText(out, display_fps, (self.task.cfg.runtime.camera.width-650, self.task.cfg.runtime.camera.height-350), cv2.FONT_HERSHEY_SIMPLEX, 4, (194, 244, 255), 4)
+                    # 以前畫在全幀 (寬-650, 高-350)、字級 4；照畫布高度等比例縮
+                    k = out_h / frame.shape[0]
+                    cv2.putText(canvas.img, display_fps,
+                                (int(canvas.img.shape[1] - 650 * k), int(out_h - 350 * k)),
+                                cv2.FONT_HERSHEY_SIMPLEX, 4 * k, (194, 244, 255), max(1, round(4 * k)), cv2.LINE_AA)
+
+                out = canvas.img
+                # 合併深度圖（右半）
+                if depth_frame is not None:
+                    out_depth = cv2.resize(self.depth_cam.draw(depth_frame), (out_w - rgb_w, out_h))
+                    out = np.concatenate([out, out_depth], 1)
 
                 if time.monotonic() - clock_checked_at >= 2.0:
                     clock_checked_at = time.monotonic()
@@ -827,11 +842,7 @@ class StreamManager:
                 if not clock_ok and self.clock_warning:
                     draw_center_warning(out, CLOCK_WARNING_TEXT)
 
-                if self.stream_mode == "detect":
-                    stream_out = cv2.resize(out, self.stream_size)
-                    self.streamer.push_frame(stream_out)
-                else:
-                    self.streamer.push_frame(out)
+                self.streamer.push_frame(out)     # 已經是要送的大小（上面「疊圖」）
 
                 t_now = time.perf_counter(); stage["overlay"] = 1000 * (t_now - t_prev)
                 LOOP_PROFILER.add_frame(stage, 1000 * (t_now - t_loop))
@@ -1088,7 +1099,7 @@ def main():
         rotation="00:00"
     )
     # 目前僅供人工辨識：StreamManager 沒有用這個參數，也沒有經 MQTT 對外發布
-    version = "3.5.0"
+    version = "3.6.1"
 
     # 一次開機的起點，log 裡往上找這行就是這一輪的開頭（模型檔名見後面的 [dla_guard]）
     logger.info(f"{'=' * 20} [程式啟動] v{version} task={task} pid={os.getpid()} {'=' * 20}")

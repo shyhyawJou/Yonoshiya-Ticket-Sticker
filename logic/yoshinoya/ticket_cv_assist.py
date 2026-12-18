@@ -143,9 +143,8 @@ class CvAssist:
             if status != "ok":
                 logger.info(f"[CV輔助] 第{n}列品項沒對到菜單：「{name}」（{match} {score:.0f}）")
                 continue
-            if cancelled:
+            if cancelled:   # 扣不扣、log 都在 to_cancel_qty（AUTO_DEDUCT 關著時原樣回傳）
                 qty = to_cancel_qty(qty, f"[CV輔助] 第{n}列 {match}")
-                logger.info(f"[CV輔助] 第{n}列 {match}×{-qty} 在取消段落 → 從訂單扣掉")
             logger.info(f"[訂單餐點確認]: OCR合併結果 -> '{name}' 對應 -> '{match}' (score={score:.1f}) ... "
                         f"數量: {qty} (來源={qty_src}{'' if name_src == 'det' else '，品名' + name_src})")
             items.append((match, qty))

@@ -78,6 +78,12 @@ class TrackedItem:
     identified_name: Optional[str] = None
     # 副票（傳票）單號對不上主票、沒有拿來比對的原因，訂單結束那行 log 用
     secondary_note: Optional[str] = None
+    # 讀不出內容的傳票（logic/readers/paper_retry.py）：大傳票連續幾次沒讀出有效內容
+    # （小傳票用 Stub.attempts）；放棄時的位置與時間（None = 沒放棄）。放棄的紙留著追蹤、不再送 OCR，
+    # 換 ROI 內別張讀；被挪動（離開放棄時的位置）再讀一次
+    empty_reads: int = 0
+    gave_up_bbox: Optional[PolygonXYXY] = None
+    gave_up_mono: Optional[float] = None
 
 
 def note_seen_together(items: List[TrackedItem]) -> None:

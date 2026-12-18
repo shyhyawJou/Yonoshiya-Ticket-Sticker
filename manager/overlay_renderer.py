@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from typing import Optional, Tuple
+from typing import Optional
 
 import cv2
 import numpy as np
 from loguru import logger
 
+from utils.canvas import Canvas
 from utils.quad_validator import is_convex_ordered, find_angle_outliers
 
 # 大傳票 CV 版面（BGR）：橘色跟小傳票的 CV 補救數量框同色，CV 補救的格子用洋紅分開
@@ -16,6 +17,9 @@ _CV_MAGENTA = (255, 0, 255)
 class OverlayRenderer:
     """
     負責把 ROI / OCR 辨識結果畫到畫面上。
+
+    畫在 utils/canvas.py 的 Canvas 上（已經縮成串流大小的那張圖）：這裡的座標、線寬、
+    字級都照舊寫全幀的值，換算交給 Canvas，所以縮不縮圖這裡都不用管。
 
     不持有任何可變狀態 —— 每次呼叫 draw() 都是「拿目前這一份 ocr_data
     畫一張圖」，畫完之後 ocr_data 要不要被清掉，由回傳值 keep_ocr_data
@@ -28,7 +32,7 @@ class OverlayRenderer:
         # 不持有自己的一份，永遠讀到最新狀態（包含模式切換後）
         self.task = task_context
 
-    def draw_preset_roi(self, frame):
+    def draw_preset_roi(self, canvas: Canvas) -> None:
         """
         preset_roi 模式下，把設定檔裡定義的 ROI 區域畫到畫面上，
         方便現場除錯/調整 ROI 座標時直接對照。
@@ -37,7 +41,7 @@ class OverlayRenderer:
         """
         cfg = self.task.cfg
         if cfg.preset_roi is None:
-            return frame
+            return
 
         roi_entries = [
             cfg.preset_roi.ticket_roi,
@@ -49,37 +53,31 @@ class OverlayRenderer:
             if roi is None:
                 continue
 
-            pts = np.array(roi.points, dtype=np.int32).reshape(-1, 1, 2)
+            pts = np.array(roi.points, dtype=np.int32).reshape(-1, 2)
             # 設定檔存的是 RGB(跟 App 約定的格式), cv2 要 BGR, 轉換交給 RoiCfg
             color = roi.to_bgr(default=(0, 255, 255))  # 預設黃色
 
-            cv2.polylines(frame, [pts], isClosed=True, color=color, thickness=3)
+            canvas.polylines([pts], True, color, 3)
+            canvas.text(roi.name, (pts[0][0] + 10, pts[0][1] - 10), 1.5, color, 3)
 
-            label_pos = tuple(pts[0][0] + np.array([10, -10]))
-            cv2.putText(frame, roi.name, label_pos, cv2.FONT_HERSHEY_SIMPLEX,
-                        1.5, color, 3)
-
-        return frame
-
-    def draw(self, frame, ocr_data: Optional[dict]) -> Tuple[np.ndarray, bool]:
+    def draw(self, canvas: Canvas, ocr_data: Optional[dict]) -> bool:
         """
-        畫上 ROI + OCR 覆蓋層。
+        在 canvas 上畫 ROI + OCR 覆蓋層（直接畫在 canvas.img 上）。
 
-        回傳 (vis_frame, keep_ocr_data)：
-        keep_ocr_data 為 False 時，代表這份 ocr_data 對應的 tray 已經
+        回傳 keep_ocr_data：False 代表這份 ocr_data 對應的 tray 已經
         不存在了，呼叫端應該把快取的 ocr_data 清掉。
         """
-        vis_frame = self.draw_preset_roi(frame)
+        self.draw_preset_roi(canvas)
 
         if ocr_data is None:
-            return vis_frame, True
+            return True
 
         tray_id = ocr_data["metadata"]["tray_id"]
         try:
             if tray_id not in self.task.logic.trays:
-                return vis_frame, False
+                return False
         except RuntimeError:
-            return vis_frame, True
+            return True
 
         dt_boxes = ocr_data['dt_boxes']
         rec_res = ocr_data['rec_res']
@@ -110,14 +108,20 @@ class OverlayRenderer:
             for idx, transformed_pts in enumerate(valid_entries):
                 is_bad = (not is_convex_ordered(transformed_pts)) or (idx in angle_outlier_indices)
                 box_color = (0, 0, 255) if is_bad else (0, 255, 0)
-                cv2.polylines(vis_frame, [transformed_pts], isClosed=True, color=box_color, thickness=2)
+                canvas.polylines([transformed_pts], True, box_color, 2)
+
+        # 正方形品名框的貼紙：定方向時找到的那側墨跡（伝票No 那行，ocr_engine._square_box_text_side），
+        # 畫成跟 det 框一樣的綠框 —— 看得到它就代表這張是靠版面定方向的
+        for pts in metadata.get("orient_ink") or ():
+            p = cv2.transform(np.asarray(pts, dtype="float32").reshape(-1, 1, 2), M_inv_affine)
+            canvas.polylines([p.reshape(-1, 2)], True, (0, 255, 0), 2)
 
         # 客戶聯（stub）的 CV 補救定位數量框（橘色 BGR=(0, 140, 255)）
         fallback_rects = ocr_data.get("fallback_rects") or []
         for fx0, fy0, fx1, fy1 in fallback_rects:
             f_pts = np.array([[[fx0, fy0], [fx1, fy0], [fx1, fy1], [fx0, fy1]]], dtype="float32")
-            orig_f_pts = cv2.transform(f_pts, M_inv_affine).reshape(4, 2).astype(int)
-            cv2.polylines(vis_frame, [orig_f_pts], isClosed=True, color=(0, 140, 255), thickness=2)
+            orig_f_pts = cv2.transform(f_pts, M_inv_affine).reshape(4, 2)
+            canvas.polylines([orig_f_pts], True, (0, 140, 255), 2)
 
         # 大傳票走 CV 輔助時 CV 看到的版面：框線 / 方框 / 單號框橘色，CV 補救讀的格子洋紅（線寬都一樣）。
         # 只要解析器用了 CV 版面就畫（不管方向是 CV 還是 det 決定的，log 的 [CV輔助] 那行有寫）；
@@ -128,14 +132,14 @@ class OverlayRenderer:
                                               ("rescued", True, _CV_MAGENTA, 2)):
                 for pts in cv_overlay.get(key) or ():
                     p = cv2.transform(np.asarray(pts, dtype="float32").reshape(-1, 1, 2), M_inv_affine)
-                    cv2.polylines(vis_frame, [p.reshape(-1, 2).astype(np.int32)], closed, color, thick)
+                    canvas.polylines([p.reshape(-1, 2)], closed, color, thick)
 
         # 傳票的菜單區域下界（OrderParser 找到的表格底線），紅線以下的文字不算品項
         menu_bottom_line = ocr_data.get("menu_bottom_line")
         if menu_bottom_line is not None:
             pts = np.array(menu_bottom_line, dtype="float32").reshape(-1, 1, 2)
-            p0, p1 = cv2.transform(pts, M_inv_affine).reshape(2, 2).astype(int)
-            cv2.line(vis_frame, tuple(int(v) for v in p0), tuple(int(v) for v in p1), (0, 0, 255), 3)
+            p0, p1 = cv2.transform(pts, M_inv_affine).reshape(2, 2)
+            canvas.line(p0, p1, (0, 0, 255), 3)
 
         # plot checked stickers（綠 OK）/ 已成立的錯誤品項與 Unknown（紅 NG，醬料包判錯也算）
         for sticker in self.task.logic.trays[tray_id].stickers:
@@ -145,13 +149,11 @@ class OverlayRenderer:
                 label, color = 'NG', (0, 0, 255)
             else:
                 continue
-            bbox = np.array(sticker.bbox).astype(int)
-            xy = np.array(sticker.xywhr[:2]).astype(int)
-            cv2.polylines(vis_frame, bbox.reshape(-1, 4, 2), True, color, 2)
-            cv2.putText(vis_frame, label, xy + [-50, 30], cv2.FONT_HERSHEY_SIMPLEX,
-                        3, color, 7)
+            canvas.polylines(np.asarray(sticker.bbox, dtype=np.float32).reshape(-1, 4, 2), True, color, 2)
+            cx, cy = sticker.xywhr[:2]
+            canvas.text(label, (cx - 50, cy + 30), 3, color, 7)
 
-        return vis_frame, True
+        return True
 
     @staticmethod
     def enhance(frame: np.ndarray) -> np.ndarray:

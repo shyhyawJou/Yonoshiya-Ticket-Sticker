@@ -9,7 +9,7 @@ class_name: "small_order_ticket"
 
 # 追蹤與 OCR 重試設定
 stable_frames: 5          # 靜止幾幀才送 OCR
-max_attempts: 2           # 解析失敗最多重送幾次 OCR
+max_attempts: 2           # 一張小傳票讀幾次都沒讀出有效內容就先放下、換 ROI 內別張（logic/readers/paper_retry.py；大傳票另設 config.yaml order_guard.ticket_max_attempts）
 
 # 臨時 demo 開關（預設 false）：true = 小傳票開的單只解析、送 TICKET_READY 給前端，
 # 之後不讀貼紙 / 醬料包、不比對、不讀副票，抽走小傳票就照常收單清空。大傳票開的單不受影響。

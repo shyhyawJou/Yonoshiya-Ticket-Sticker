@@ -3,7 +3,8 @@ readers/ticket.py
 =================
 大傳票的 OCR 結果怎麼套用到訂單：主票開單（TICKET_READY、開始錄影）、
 第二張傳票（同一筆訂單的另一張紙才合併，被移動的同一張只接回位置；規則跟小傳票共用，
-見 readers/candidates.py）、數量異常整張作廢。小傳票開的單裡，大傳票是副票：照樣讀、
+見 readers/candidates.py）、數量異常整張作廢。讀了 N 次都沒內容的紙先放下、換 ROI 內別張
+（readers/paper_retry.py）。小傳票開的單裡，大傳票是副票：照樣讀、
 照樣判斷，但只記 log（apply_secondary_ticket_result / apply_extra_ticket_result）。
 
 傳票文字本身怎麼解析是 TicketParser 的事（各品牌的 order_parser.py，見 readers/base.py），這裡拿它的
@@ -28,13 +29,17 @@ from logic.readers.candidates import (
     record_secondary,
 )
 from logic.readers.debug_hooks import NO_DEBUG
+from logic.readers.paper_retry import give_up
 from utils.clip_video import get_now_iso_str
 
 
 class TicketReader:
     def __init__(self, bus, order_parser: TicketParser, requirements: OrderRequirements,
-                 max_item_qty: int = 0, on_recording_start=None):
+                 max_item_qty: int = 0, on_recording_start=None, max_attempts: int = 2):
         self.bus = bus
+        # 一張大傳票連續讀幾次沒有有效內容就放棄（config.yaml order_guard.ticket_max_attempts，
+        # 見 readers/paper_retry.py）
+        self.max_attempts = max(1, int(max_attempts or 1))
         self.order_parser = order_parser
         self.requirements = requirements
         # 傳票任一品項數量超過這個值就整張作廢重讀（見 find_anomaly）。0 = 關閉
@@ -77,9 +82,8 @@ class TicketReader:
         anomaly = self.find_anomaly(parsed_items)
         if anomaly:
             # 當成解析失敗：走下面 else 分支，這張票回到 WAITING_TICKET 重新累積
-            # 穩定幀數；single/preset_roi 模式下 LogicEngine.apply_ocr_result 還會
-            # 把 tray.ticket 清掉，下次穩定時重新鎖定、重新 OCR。此時還沒發過
-            # TICKET_READY、也還沒開始錄影，所以沒有其他狀態需要退回。
+            # 穩定幀數、重讀，讀 max_attempts 次都失敗就先放下（readers/paper_retry.py）。
+            # 此時還沒發過 TICKET_READY、也還沒開始錄影，所以沒有其他狀態需要退回。
             logger.warning(
                 f"[ticket_guard] tray={tray_id} 傳票內容異常（{anomaly}），整張作廢、重新偵測。"
                 f"單號={order_number} 解析={parsed_items}"
@@ -151,13 +155,24 @@ class TicketReader:
             self.debug.ticket(tray_id, "ticket", frame_crop, dt_boxes, rec_res, order_number, parsed_items,
                               accepted=True, outcome="主票確認 → TICKET_READY", tray=tray)
         else:
+            why = f"異常作廢: {anomaly}" if anomaly else "解析失敗：沒有解析出任何品項"
+            gave_up = False
+            ticket = tray.ticket
+            if ticket:
+                ticket.stable_frames = 0
+                ticket.empty_reads += 1
+                gave_up = ticket.empty_reads >= self.max_attempts
+                if gave_up:
+                    give_up(ticket)   # 換 ROI 內別張讀（TrayStateMachine.rotate_failed_papers）
+                    logger.info(f"[傳票輪替] tray={tray_id} 大傳票 {order_number or '-'} 讀 "
+                                   f"{ticket.empty_reads}/{self.max_attempts} 次都沒讀出有效內容，先放下這張")
+                else:
+                    logger.info(f"[tray_state_machine] tray={tray_id} 大傳票沒讀出有效內容"
+                                f"（{ticket.empty_reads}/{self.max_attempts}），等待重讀")
             self.debug.ticket(tray_id, "ticket", frame_crop, dt_boxes, rec_res, order_number, parsed_items,
                               accepted=False,
-                              outcome=(f"異常作廢: {anomaly}，重新偵測" if anomaly
-                                       else "解析失敗：沒有解析出任何品項，重新偵測"),
+                              outcome=f"{why}，" + ("先放下、換別張" if gave_up else "重新偵測"),
                               tray=tray)
-            if tray.ticket:
-                tray.ticket.stable_frames = 0
             tray.state = TrayState.WAITING_TICKET
 
     def apply_secondary_ticket_result(self, tray, tray_id, frame_crop, dt_boxes, rec_res, is_flip):
@@ -208,6 +223,28 @@ class TicketReader:
                           parsed_items, accepted=False, outcome="小傳票已開單，大傳票是副票：只記錄不合併",
                           tray=tray)
 
+    def _failed_extra(self, tray, tray_id, target, order_number, why: str, secondary: bool,
+                      log: bool = True, detail: str = "") -> None:
+        """候選大傳票這次沒讀出能用的內容：重讀，讀 max_attempts 次都沒有就先放下（留在清單裡追蹤、
+        不再送 OCR，被挪動才再讀一次；readers/paper_retry.py）。
+        以前是從清單拿掉，但紙還在原地，下一幀就變成一張全新的候選、排第一個又送 OCR，
+        沒有菜單內容的那種紙會每秒插在貼紙前面重讀一次（2026-12-16 現場）。
+        log=False = 呼叫端已經寫過原因（還是會寫「先放下」那一行）"""
+        target.empty_reads += 1
+        gave_up = target.empty_reads >= self.max_attempts
+        if gave_up:
+            give_up(target)
+        else:
+            target.stable_frames = 0
+        n = f"{target.empty_reads}/{self.max_attempts}"
+        then = f"讀 {n} 次仍沒有，先放下（挪動後再讀一次）" if gave_up else f"等待重讀（第 {n} 次）"
+        if secondary:
+            if log:   # 單號對不上的副票，呼叫端的 log_rejected 已經寫過
+                sec.sec_log("讀取", f"{why}，{then}｜候選大傳票 {order_number}，{sec.primary_text(tray)}{detail}")
+        elif log or gave_up:
+            (logger.warning if gave_up else logger.info)(
+                f"[tray_state_machine] tray={tray_id} 第二張 ticket 單號 {order_number} {why}，{then}{detail}")
+
     def apply_extra_ticket_result(self, tray, tray_id, frame_crop, dt_boxes, rec_res, is_flip, task_bbox,
                                   target=None):
         target = find_task_item(tray.extra_tickets, task_bbox, target)
@@ -244,7 +281,8 @@ class TicketReader:
             else:
                 logger.warning(f"[tray_state_machine] 第二張 ticket 單號 {order_number} 與目前訂單 {tray.order_number} 不同，忽略合併")
             self.debug.set(dbg_ev, outcome=f"忽略: 單號 {order_number} 與目前訂單 {tray.order_number} 不同（別筆訂單 / 單號未確認）")
-            tray.extra_tickets.remove(target)  # 直接淘汰，避免每幀重送 OCR
+            # 不能從清單拿掉：紙還在原地，下一幀會變成一張全新的候選、又排第一個送 OCR
+            self._failed_extra(tray, tray_id, target, order_number, "單號對不上目前訂單", secondary, log=False)
             return
 
         if verdict == MOVED:
@@ -263,30 +301,18 @@ class TicketReader:
             return
 
         if not parsed_items:
-            # 確定是另一張紙但一個品項都沒讀到：當成讀取失敗淘汰、重新偵測。
+            # 確定是另一張紙但一個品項都沒讀到：當成讀取失敗，重讀，讀 N 次都沒有就先放下。
             # 合併一份空內容會把它標成已處理，之後就再也不會重讀。
-            if secondary:
-                sec.sec_log("讀取", f"沒有解析出品項，淘汰後重新偵測｜候選大傳票 {order_number}，{sec.primary_text(tray)}")
-            else:
-                logger.warning(f"[tray_state_machine] 第二張 ticket 單號 {order_number} 沒有解析出品項，淘汰後重新偵測")
-            self.debug.set(dbg_ev, outcome="淘汰: 另一張紙但沒有解析出任何品項")
-            tray.extra_tickets.remove(target)
+            self.debug.set(dbg_ev, outcome="讀取失敗: 另一張紙但沒有解析出任何品項")
+            self._failed_extra(tray, tray_id, target, order_number, "沒有解析出品項", secondary)
             return
 
         anomaly = self.find_anomaly(parsed_items)
         if anomaly:
-            # 只淘汰這張候選票，進行中的訂單不動。票還在畫面上的話，下一幀
-            # 會被當成新候選重新累積穩定幀數、重新 OCR。
-            if secondary:
-                sec.sec_log("讀取", f"內容異常（{anomaly}），淘汰後重新偵測｜候選大傳票 {order_number}，"
-                                    f"{sec.primary_text(tray)}｜解析={parsed_items}")
-            else:
-                logger.warning(
-                    f"[ticket_guard] tray={tray_id} 第二張 ticket 內容異常（{anomaly}），淘汰後重新偵測。"
-                    f"單號={order_number} 解析={parsed_items}"
-                )
-            self.debug.set(dbg_ev, outcome=f"淘汰: 內容異常（{anomaly}）")
-            tray.extra_tickets.remove(target)
+            # 只作廢這張候選票的這次讀取，進行中的訂單不動；重讀，讀 N 次都異常就先放下
+            self.debug.set(dbg_ev, outcome=f"讀取失敗: 內容異常（{anomaly}）")
+            self._failed_extra(tray, tray_id, target, order_number, f"內容異常（{anomaly}）", secondary,
+                               detail=f"｜解析={parsed_items}")
             return
 
         reason = info

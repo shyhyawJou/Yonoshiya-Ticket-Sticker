@@ -223,8 +223,13 @@ class CameraController:
 
                     consecutive_errors = 0
                     self._enqueue_frame(frame)
-
-                    time.sleep(0.03)
+                    # 這裡原本每張後面 sleep 30 ms，拿掉了（2026-12-14）：read() 本來就會等下一幀
+                    # （海康 GetImageBuffer 阻塞到有圖、gstreamer appsink 也是），sleep 只是讓取像變慢。
+                    # 海康 read() 裡 SDK 的 Bayer→BGR 轉換在 CPU 上要 ~35 ms，加上 30 ms 就超過相機
+                    # 15 fps 的 66.7 ms：測試機 CPU 閒著也只有 13.4 fps，CPU 被別的東西佔住的店再掉到
+                    # 9.5 fps。拿掉後有負載也是 14.9 fps，影像年齡 ~60 → ~42 ms。
+                    # 轉換刻意不換成 OpenCV（快 4 倍）：SDK 的 SetBayerCvtQuality(1) 轉出來明顯比較銳利
+                    # （Laplacian 變異數 134 對 45），OCR 模型與挑幀門檻都是用 SDK 的圖。
 
                 except Exception:
                     logger.error(f"Camera worker error: {traceback.format_exc()}")

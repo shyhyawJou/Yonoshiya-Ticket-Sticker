@@ -201,7 +201,7 @@ thresholds:
 | `score_scale` | `0.5` | 打分前先把框的區域縮小到這個比例（省時間）。只影響打分，送 OCR 的照舊全尺寸 |
 | `overexposed_level` | `250` | 灰階 ≥ 這個值算過曝像素 |
 | `classes.<類別名稱>.min_sharpness` | `0` | 清晰度低於這個值算模糊；`0` = 不擋 |
-| `classes.<類別名稱>.max_overexposed` | `0` | 過曝像素佔框內的比例超過這個值就淘汰（`0.05` = 5%）；`0` = 不擋 |
+| `classes.<類別名稱>.max_overexposed` | `0` | 過曝像素佔框內的比例超過這個值就淘汰（`0.05` = 5%）；`0` = 不擋。repo 的 `order_ticket` 設 `0.75`（2026-12-16，依據見 config.yaml 註解） |
 
 類別用偵測類別的名稱（`order_ticket` / `small_order_ticket` / `order_sticker`）；沒列的類別只挑最好的那幀、不擋。
 
@@ -216,7 +216,9 @@ thresholds:
 | key | 預設 | 意義 |
 | --- | --- | --- |
 | `timeout_sec` | `600` | 一筆訂單從傳票確認（`TICKET_READY`）起最多進行幾秒。超過就照一般收尾寫 CSV、重置、停錄影（`final_status` 照原規則判 OK/NG，CSV 欄位不變）。之後要等 ROI 內的傳票連續消失 `ticket_leave_frame` 幀才重新接單，避免還放在桌上的同一張票被再讀成一筆新單；App 的 reset 會直接放行。`0` = 關閉 |
-| `max_item_qty` | `20` | 傳票上任一品項數量**超過**這個值就視為 OCR 讀錯，整張作廢、重新偵測（第二張同單號傳票則只淘汰那一張，進行中的訂單不動）。`0` = 關閉 |
+| `max_item_qty` | `20` | 傳票上任一品項數量**超過**這個值就視為 OCR 讀錯，這次讀取作廢、重讀（第二張同單號傳票則只作廢那一張，進行中的訂單不動）。`0` = 關閉 |
+| `ticket_max_attempts` | `2` | 一張大傳票連續讀幾次都沒讀出有效內容（沒品項 / 數量異常 / 候選票單號對不上）就先放下、換 ROI 內別張讀；ROI 裡只有它一張就照舊一直重讀（`logic/readers/paper_retry.py`）。小傳票是 `stub_ticket.yaml` 的 `max_attempts` |
+| `retry_moved_ratio` | `0.2` | 放下的傳票（大小都算）被挪動，中心離開放下時的位置超過框短邊的這個比例，就再讀一次 |
 
 為什麼需要超時：`preset_roi` 模式唯一的正常出口是護貝板重新露出。作業員一直沒露出時訂單永遠不會結束，
 之後放進同一格的傳票會被當成同一張主票（位置重疊）而不送 OCR，這些訂單就不會出現在 CSV 裡。
@@ -572,6 +574,19 @@ cloud_upload:
 整段可以不寫（= 關閉）。**API 金鑰與伺服器憑證不在這裡**，要人工放到機器的
 `/etc/yoshinoya_ai/`，完整步驟、log 判讀與跟 crontab 的時間關係見 [`docs/cloud_upload.md`](../../../../docs/cloud_upload.md)。
 
+### `realtime_order` — 即時訂單上傳
+
+收單時把寫進 CSV 的同一列發到 `ocr/v1/events/order_closed`，App 收到後即時送 Dashboard，不用等晚上的 CSV 上傳。
+
+```yaml
+realtime_order:
+  enabled: true      # false = 不發、只寫 CSV
+```
+
+- 內容：`{"store_code": "<主機末4碼>", "biz_date": "YYYYMMDD", "orders": [<CSV 那一列>]}`，值跟 CSV 一字不差，所以 start_time 一定一致：晚上 CSV 上傳時 Dashboard 用 店代號 + 單號 + start_time 認成同一筆，不會重複或刪掉。
+- 沒單號或 start_time 的那筆不發；MQTT 沒連上只寫 WARNING、不補發，等晚上的 CSV 上傳。log 開頭 `[即時訂單]`，啟動時會印一行開 / 關。
+- 整段可以不寫（= 關閉）。`merge_config.py` 不保留這一段，夜間更新後就是 repo 的值。
+
 ### `ocr_routes` — 文字偵測後端
 
 ```yaml
@@ -632,7 +647,7 @@ ticket_cv_assist: true     # 不寫 = false
 enabled: true                 # false = 完全不追蹤、不送 OCR（偵測到也忽略）
 class_name: small_order_ticket
 stable_frames: 2              # 靜止幾幀才送 OCR
-max_attempts: 3               # 解析失敗最多送幾次，用完就放棄
+max_attempts: 2               # 讀幾次都沒有效內容就先放下、換 ROI 內別張（logic/readers/paper_retry.py）
 mmr_cv_enhance:               # 偵測階段的 CV 補強，目前全關
   enable_candidate_fallback: false   # 只偵測到主票時，從主票頂部推算客戶聯候選框
   enable_full_image_fallback: false  # 整張畫面沒有偵測框時，用白紙邊界當候選框

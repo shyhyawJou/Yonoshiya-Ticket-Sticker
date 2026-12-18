@@ -58,6 +58,12 @@ _CANCEL_MARK_RE = re.compile(r"^\s*消\s*")                         # 獨立的�
 _CANCEL_GLUED_RE = re.compile(r"^\s*[\u3400-\u9fff](?=\d{3,5})")   # 同一個框裡緊貼 POS 的任何漢字
 # 表頭單號後面多一個連字號：改單的小傳票印「147-」（2026-12-09）。單號只取數字
 _NO_TRAIL_DASH_RE = re.compile(r"^(\d{2,4})[\-‐－−ー—–]+$")
+# 表頭單號帶加點單的副號：「666-01」（2026-12-10）。rec 讀到整段就照樣保留成「主號-副號」，跟大傳票一樣
+# （candidates.order_number_key 拆成 (666, 1)：主號相同算同一筆訂單）。以前只留數字、而且 _TIME_RE 的
+# 分隔符包含 '-'，「666-01」裡的「66-01」被當成時間，剩下的 6 變成單號
+_NO_SUFFIX_RE = re.compile(r"^(\d{1,4})\s*[\-‐－−ー—–]\s*(\d{1,2})$")
+# 時間列框裡時間後面的數字（「22:09 666-01」黏在同一個框）：副號一起抓
+_NO_TOKEN_RE = re.compile(r"\d+(?:\s*[\-‐－−ー—–]\s*\d{1,2}(?!\d))?")
 _SERVICE_MARK_PREFIX_RE = re.compile(r"^(?:TO|T0|1O|7O|TD)(?=[\s　]|[^\x00-\x7F]|$)\s*", re.IGNORECASE)
 
 # 對應 StandaloneRecDLA.predict_quantity 內部的 cx = int(cx) + 10 偏移補償
@@ -162,6 +168,36 @@ def _normalize_digits(s: str) -> str:
     return (s or "").translate(_DIGIT_CONFUSION).strip()
 
 
+def _no_token(tok: str) -> str:
+    """'666 - 01' / '666－01' → '666-01'；沒有副號的照原樣"""
+    m = _NO_SUFFIX_RE.match(tok.strip())
+    return f"{m.group(1)}-{m.group(2)}" if m else tok.strip()
+
+
+def ticket_no_key(no) -> Optional[Tuple[int, ...]]:
+    """'666-01' → (666, 1)、'0666' → (666,)；比較單號用（跟 readers/candidates.order_number_key 同一套）"""
+    try:
+        return tuple(int(p) for p in str(no).split("-")) if no else None
+    except ValueError:
+        return None
+
+
+def _same_ticket_no(det, cv) -> bool:
+    """det 跟 CV 讀的單號算不算一致：數值相同（0666 = 666、666-1 = 666-01）；det 帶副號、CV 只讀到主號
+    （副號在框外 / 連字號沒認出來）也算，CV 確認了主號，副號照 det 的。反過來（CV 有副號、det 沒有）不算"""
+    a, b = ticket_no_key(det), ticket_no_key(cv)
+    if a is None or b is None:
+        return False
+    return a == b or (len(a) == 2 and len(b) == 1 and a[0] == b[0])
+
+
+def _order_no_value(no) -> Any:
+    """寫進客戶聯 JSON / 易讀 log 的 order_no：純數字轉 int，帶副號的（666-01）保留字串，不把連字號吃掉"""
+    if not no:
+        return None
+    return int(no) if str(no).isdigit() else str(no)
+
+
 @dataclass
 class StubItem:
     pos_code: Optional[str]                        # 4 碼字串（如 "1102"），未確認為 None
@@ -188,7 +224,7 @@ class StubItem:
 @dataclass
 class StubParse:
     time_str: Optional[str] = None                 # 表頭時間（"HH:MM"），未讀到為 None
-    ticket_no: Optional[str] = None                # 傳票號碼（純數字字串，如 "397"），未讀到為 None（已移除 table_no）
+    ticket_no: Optional[str] = None                # 傳票號碼（"397"，加點單帶副號 "666-01"），未讀到為 None（已移除 table_no）
     ticket_no_conf: float = 0.0                    # 傳票號碼 OCR rec 信心（0.0 ~ 1.0）
     ticket_no_source: str = "missing"              # "time_row_rightmost" | "fallback_row_rightmost" | "missing"
     items: List[StubItem] = field(default_factory=list)
@@ -212,10 +248,7 @@ class StubParse:
 
     def to_order_json(self) -> Dict[str, Any]:
         """產生標準客戶聯 JSON 結構（未確認欄位明確回報 None，不填假值）。"""
-        order_no_val: Any = None
-        if self.ticket_no:
-            digits = "".join(ch for ch in str(self.ticket_no) if ch.isdigit())
-            order_no_val = int(digits) if digits else self.ticket_no
+        order_no_val: Any = _order_no_value(self.ticket_no)
 
         item_dict: Dict[str, Dict[str, Any]] = {}
         confirmed_total_qty = 0
@@ -266,10 +299,7 @@ class StubParse:
 
     def to_readable_yaml(self, indent: str = "  ") -> str:
         """產生易讀的標準 YAML 排版格式（空值與缺少欄位明確輸出不省略）。"""
-        order_no_val: Any = None
-        if self.ticket_no:
-            digits = "".join(ch for ch in str(self.ticket_no) if ch.isdigit())
-            order_no_val = int(digits) if digits else self.ticket_no
+        order_no_val: Any = _order_no_value(self.ticket_no)
 
         lines: List[str] = [
             f"{indent}- order_no: {order_no_val if order_no_val is not None else 'null'}",
@@ -696,24 +726,30 @@ class StubParser:
             sep_d = float(ctx.to_d([[shp[1] / 2.0, sep]])[0][1])      # 橫線中點換到轉正座標
         cv, note = read_ticket_no(ctx, self._pos_reader, item_rids=getattr(self, "_item_rids", None),
                                   separator_y=sep_d)
+        agree = cv is not None and _same_ticket_no(det, cv.number)
         if src == "time_row_rightmost" and det:
-            if cv is not None and cv.number != det:
+            if cv is not None and not agree:
                 out.ticket_no_uncertain = True
                 out.ticket_no_note = f"det 讀到 {det}（時間那一列），CV {note}，不一致"
                 logger.warning(f"[單號存疑] {out.ticket_no_note}")
             elif cv is not None:
                 logger.info(f"[單號重讀] 確認 {det}：{note}")
             return
-        if cv is not None and det and det != cv.number:
+        if cv is not None and det and not agree:
             # det 只靠退而求其次的規則讀到、CV 又讀出不同的數字：兩邊都不夠可靠，存疑（換一幀重讀）
             out.ticket_no_uncertain = True
             out.ticket_no_note = f"det {det}（{src}）跟 CV {cv.number} 不一致：{note}"
             logger.warning(f"[單號存疑] {out.ticket_no_note}")
             return
         if cv is not None:
+            if agree and len(ticket_no_key(det) or ()) > len(ticket_no_key(cv.number) or ()):
+                # det 有副號（666-01）、CV 只確認到主號：留 det 的完整單號，不被 CV 縮短
+                out.ticket_no_note = f"{det}（{src}）CV 確認主號 {cv.number}：{note}"
+                logger.info(f"[單號重讀] {out.ticket_no_note}")
+                return
             out.ticket_no_note = f"{det or '-'}（{src}）→ {cv.number}：{note}"
             logger.info(f"[單號重讀] {out.ticket_no_note}")
-            if det != cv.number:
+            if not agree:
                 self._cur_pos_rescued.append(cv.poly)      # det 沒讀到、CV 補回來的才畫洋紅
             out.ticket_no, out.ticket_no_source, out.ticket_no_conf = cv.number, "cv_header", cv.conf
             return
@@ -836,17 +872,23 @@ class StubParser:
                 t = b.text.strip()
                 if not t:
                     continue
+                cleaned = _normalize_digits(t)
+                # 帶副號的單號（666-01）先認：_TIME_RE 的分隔符包含 '-'，不先攔下來會被當成時間。
+                # 只認右半部的框（時間印在左邊），時間讀成「22-09」才不會被當成單號
+                suffixed = _NO_SUFFIX_RE.match(cleaned) if b.cx >= width * 0.45 else None
+                if suffixed:
+                    row_nums.append((b.cx, _no_token(cleaned), float(b.conf)))
+                    continue
                 m = _TIME_RE.search(t)
                 if m:
                     if out.time_str is None:
                         out.time_str = f"{int(m.group(1)):02d}:{m.group(2)}"
                     time_row_idx = r_idx
                     rest = (t[:m.start()] + " " + t[m.end():]).strip()
-                    for tok in re.findall(r"\d+", rest):
-                        row_nums.append((b.cx + 1.0, tok, float(b.conf)))
+                    for tok in _NO_TOKEN_RE.findall(rest):
+                        row_nums.append((b.cx + 1.0, _no_token(tok), float(b.conf)))
                     continue
 
-                cleaned = _normalize_digits(t)
                 dash = _NO_TRAIL_DASH_RE.match(cleaned)
                 if dash:
                     cleaned = dash.group(1)
@@ -1578,7 +1620,7 @@ class StubParser:
             )
             if cancelled:
                 logger.info(f"[小傳票] 取消列（POS 左邊有「消」，rec 讀成「{body_text_orig[:1]}」）：{matched_name or clean_name}"
-                            f"({pos_code or '-'})×{qty if qty is not None else '?'} → 從訂單扣掉")
+                            f"({pos_code or '-'})×{qty if qty is not None else '?'}（扣不扣看 cancellations.AUTO_DEDUCT）")
 
         confirmed_total = 0
         has_confirmed = False

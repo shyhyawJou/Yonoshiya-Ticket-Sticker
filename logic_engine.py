@@ -318,6 +318,8 @@ class LogicEngine:
             stub_parser=self.stub_parser,
             date_label=self.date_label,
             ticket_index=self.ticket_index,
+            ticket_max_attempts=self.order_guard.ticket_max_attempts,
+            retry_moved_ratio=self.order_guard.retry_moved_ratio,
         )
 
         # 送 OCR 前挑最清楚的一幀（logic/frame_quality.py）：穩定期間每幀打分，送最好的那幀；
@@ -332,6 +334,10 @@ class LogicEngine:
             max_video_size=cfg.csv_log.max_video_size,
             video_category=cfg.csv_log.video_category,
         )
+        # 即時訂單上傳（config.yaml realtime_order.enabled）：收單時把 CSV 這一列發到 events/order_closed
+        self.realtime_order = bool(getattr(getattr(cfg, "realtime_order", None), "enabled", False))
+        logger.info(f"[即時訂單] {'開啟' if self.realtime_order else '關閉'}"
+                    f"（realtime_order.enabled，店代號={self.csv.host_suffix}）")
 
     # ------------------------------------------------------------
     # 對外相容 API：trays 字典實際上由 TrayTracker 持有
@@ -535,6 +541,7 @@ class LogicEngine:
         self.state_machine.resolve_wrong_item_removal(self.trays)
         self.state_machine.resolve_missing_extra_tickets(self.trays)
         self.state_machine.heartbeat_wrong_items(self.trays)
+        self.state_machine.rotate_failed_papers(self.trays)  # 讀不出內容的傳票：換別張 / 挪動後再讀
         # 一般貼紙 / 傳票才需要送 OCR：狀態機列出誰在等，FrameSelector 每幀打分、決定送哪一幀
         tasks = self.frame_selector.select(frame, frame_detections,
                                            self.state_machine.ocr_candidates(self.trays), frame_ts=frame_ts)
@@ -588,20 +595,9 @@ class LogicEngine:
                                    tray.start_time_str)   # 開單時設好，之後到寫 CSV 都不變
         self._check_completed_photos()   # 貼紙比對成功 → TRAY_COMPLETED 走的是這條
 
-        if self.mode in ("single", "preset_roi"):
-            tray = self.trays.get(tray_id)
-            if item_type == "ticket":
-                if tray is not None and tray.ticket is not None and tray.state == TrayState.WAITING_TICKET:
-                    tray.ticket = None
-            elif item_type == "stub":
-                if (
-                    tray is not None
-                    and tray.stub is not None
-                    and tray.stub.item.is_checked
-                    and tray.stub.result is None
-                    and tray.state == TrayState.WAITING_TICKET
-                ):
-                    tray.stub = None
+        # 讀不出內容的主位傳票不再清掉重來（以前 single / preset_roi 在這裡把 tray.ticket / 放棄的
+        # tray.stub 清掉，紙還在原地，下一幀就又變成全新的主位、次數從 0 算，ROI 裡別張永遠輪不到）。
+        # 現在失敗次數記在紙上，讀 N 次都沒內容就放下、換別張：readers/paper_retry.py
 
     # ------------------------------------------------------------
     # tray 消失後的收尾：截圖 + CSV log + 移除
@@ -662,7 +658,7 @@ class LogicEngine:
             self._close_order(tray_id, frame, ts_utc, timed_out)
 
     def _close_order(self, tray_id: str, frame: np.ndarray, ts_utc: str, timed_out: bool) -> None:
-        """一筆訂單正常結束：有內容才寫 CSV -> remove_tray（停錄影 + tracker 重置）-> 超時就關接單閘門"""
+        """一筆訂單正常結束：有內容才發即時訂單 + 寫 CSV -> remove_tray（停錄影 + tracker 重置）-> 超時就關接單閘門"""
         tray = self.trays[tray_id]
 
         # 副票（不是開單那一類的傳票）自己當主票會不會完成：只寫 log，不影響 CSV 與前端
@@ -673,7 +669,13 @@ class LogicEngine:
 
         if self._has_order_content(tray):
             row = self._build_csv_row(tray_id, tray, frame, ts_utc)
-            self.csv.log(row)
+            # 收單時只取一次日期：即時訂單的 biz_date 跟 CSV 落在哪一天的檔案一定相同，
+            # 背景寫 CSV 晚一點才輪到、跨過午夜也一樣。
+            biz_date = time.strftime("%Y%m%d")
+            # order_closed 直接發、不經過 hold_publishes（收尾截圖時其他事件會被延後幾百毫秒）
+            if self.realtime_order:
+                self._publish_closed_order(row, biz_date)
+            self.csv.log(row, biz_date=biz_date)
             self._finalize_debug_sheet(tray_id, tray, row, timed_out)
             # 一定要在 remove_tray 之前：那裡會發重置事件，App 會清掉畫面。
             # OK / NGtoOK 的最終照在完成時就排定了，這裡只拍 NG（或完成後馬上收尾、還沒拍到的）
@@ -699,6 +701,29 @@ class LogicEngine:
         # 一定要在 remove_tray 之後：remove_tray 會經過 reset_tray_states，那裡會把閘門打開
         if timed_out:
             self.tracker.hold_tickets_until_clear(tray_id)
+
+    def _publish_closed_order(self, row: dict, biz_date: str) -> None:
+        """即時訂單：把要寫進 CSV 的同一列（同樣的字串）發到 events/order_closed。
+
+        內容跟 CSV 一字不差，start_time 才會一致：晚上 CSV 上傳時 Dashboard 用
+        店代號 + 單號 + start_time 認出是同一筆，不會當成另一筆。
+        發不出去只寫 WARNING、照常寫 CSV，這筆等晚上的 CSV 上傳補上。
+        """
+        order_no = row.get("order_number")
+        try:
+            order = self.csv.format_row(row)
+            if not order["order_number"].strip() or not order["start_time"].strip():
+                logger.warning(f"[即時訂單] tray={row.get('tray_id')} 缺少單號或開始時間，不發，只寫 CSV")
+                return
+            self.bus.publish_order_closed({
+                "store_code": self.csv.host_suffix,
+                "biz_date": biz_date,
+                "orders": [order],
+            })
+            logger.info(f"[即時訂單] 已發出 單號={order_no} start={order['start_time']} "
+                        f"結果={order['final_status']} biz_date={biz_date}")
+        except Exception as e:
+            logger.warning(f"[即時訂單] 單號={order_no} 發布失敗，照常寫 CSV（晚上 CSV 上傳補上）：{e!r}")
 
     def _check_completed_photos(self) -> None:
         """訂單照片組的最終照（OK / NGtoOK）：剛進 COMPLETED 就排定，退回未完成就取消。

@@ -633,9 +633,8 @@ class OrderParser:
                     )
                     dbg_row.update(status="ok", qty=match_num,
                                    qty_src=(qty_source or "無，預設1") + ("；取消段落" if cancelled else ""))
-                    if cancelled:
+                    if cancelled:   # 扣不扣、log 都在 to_cancel_qty（AUTO_DEDUCT 關著時原樣回傳）
                         match_num = to_cancel_qty(match_num, f"[訂單解析] 取消列 {matched_str}")
-                        logger.info(f"[訂單解析] {matched_str}×{-match_num} 在取消段落 → 從訂單扣掉")
                     parsed_items.append((matched_str, match_num))
 
         logger.info(f"[訂單解析結果]: {parsed_items}, 編號: {order_number}")

@@ -34,6 +34,13 @@ class ModelCfg:
     ocr_cls: str
     ocr_rec: str
     text: str
+    # 物件偵測模型的輸入尺寸 (寬, 高)，要跟 .dla 轉檔時的尺寸一樣。
+    # 廠商的 AI.RTMDET 只有 run()、查不到模型的輸入形狀，所以寫在 config.yaml
+    # （runtime.model.object_det_input_size）；不寫 = 448，跟以前寫死的一樣
+    object_det_input_wh: Tuple[int, int] = (448, 448)
+    # 縮圖後的補邊方式（runtime.model.object_det_pad）：center = 置中、兩側平均補，
+    # top_left = 貼左上、往右下補。要跟訓練時一樣；不寫 = center，跟以前寫死的一樣
+    object_det_pad: str = "center"
 
 @dataclass
 class CameraCfg:
@@ -329,9 +336,16 @@ class OrderGuardCfg:
                    放進來的傳票全部會被當成同一筆而遺失。0 = 關閉。
     max_item_qty:  傳票上任一品項數量超過這個值就視為 OCR 讀錯，整張傳票作廢、
                    重新偵測。0 = 關閉。
+    ticket_max_attempts: 一張大傳票連續讀幾次都沒讀出有效內容（沒品項 / 內容異常 / 候選票單號
+                   對不上）就先放下、換 ROI 內別張（logic/readers/paper_retry.py）。最小 1。
+                   小傳票是 stub_ticket.yaml 的 max_attempts，刻意分開設。
+    retry_moved_ratio: 放下的傳票（大小都算）被挪動、中心離開放下時的位置超過框短邊的
+                   這個比例，就再讀一次。
     """
     timeout_sec: float = 600.0
     max_item_qty: int = 20
+    ticket_max_attempts: int = 2
+    retry_moved_ratio: float = 0.2
 
 
 @dataclass
@@ -459,6 +473,19 @@ class CloudUploadCfg:
 
 
 @dataclass
+class RealtimeOrderCfg:
+    """即時訂單上傳：收單時把寫進 CSV 的同一列發到 MQTT events/order_closed，
+    由 App 即時送上 Dashboard。晚上的 CSV 上傳照舊，同一筆的 start_time 一樣，
+    Dashboard 用 店代號 + 單號 + start_time 認成同一筆訂單。
+
+    跟 cloud_upload 一樣整段可以不寫，不寫 = 關閉（只寫 CSV）。
+
+    enabled: false = 不發 order_closed。
+    """
+    enabled: bool = False
+
+
+@dataclass
 class DebugSheetCfg:
     """訂單除錯總覽圖（utils/debug_sheet.py）。
 
@@ -583,6 +610,7 @@ class Config:
     dla_guard: DlaGuardCfg = field(default_factory=DlaGuardCfg)
     order_guard: OrderGuardCfg = field(default_factory=OrderGuardCfg)
     cloud_upload: CloudUploadCfg = field(default_factory=CloudUploadCfg)
+    realtime_order: RealtimeOrderCfg = field(default_factory=RealtimeOrderCfg)
     debug_sheet: DebugSheetCfg = field(default_factory=DebugSheetCfg)
     frame_label: FrameLabelCfg = field(default_factory=FrameLabelCfg)
     ocr_rec_save: OcrRecSaveCfg = field(default_factory=OcrRecSaveCfg)
@@ -624,6 +652,33 @@ class Config:
 def _resolve(base: Path, p: str | None) -> str | None:
     """Resolves a path relative to the base directory if it's not absolute."""
     return str((base / p).resolve())
+
+def _parse_input_wh(raw, default: Tuple[int, int] = (448, 448)) -> Tuple[int, int]:
+    """object_det_input_size：一個數字 = 正方形，或 [寬, 高]。不寫 = default。
+    要是 32（最大 stride）的倍數，否則 anchor 格點對不上模型輸出。"""
+    if raw is None:
+        return default
+    if isinstance(raw, (int, float)):
+        wh = (int(raw), int(raw))
+    elif isinstance(raw, (list, tuple)) and len(raw) == 2:
+        wh = (int(raw[0]), int(raw[1]))
+    else:
+        raise ValueError(f"runtime.model.object_det_input_size 要寫一個數字或 [寬, 高]，現在是 {raw!r}")
+    if any(v <= 0 or v % 32 for v in wh):
+        raise ValueError(f"runtime.model.object_det_input_size={list(wh)} 要是 32 的正整數倍")
+    return wh
+
+def _parse_pad_mode(raw, default: str = "center") -> str:
+    """object_det_pad：center / top_left，不寫 = default。打錯字直接報錯，不默默用預設"""
+    # 跟 mmr_engine.PAD_MODES 同一組值；不 import 它，因為 mmr_engine 會載只有 aarch64 才有的 AI 原生模組，
+    # 而 config 在 Windows 上的工具也會讀
+    pad_modes = ("center", "top_left")
+    if raw is None:
+        return default
+    mode = str(raw).strip()
+    if mode not in pad_modes:
+        raise ValueError(f"runtime.model.object_det_pad 只能是 {list(pad_modes)}，現在是 {raw!r}")
+    return mode
 
 def _load_vocab_file(base_dir: str, rel_path) -> List[str]:
     """讀取部署詞彙檔（一行一詞）。找不到檔案時回傳空 list 並警告。"""
@@ -865,6 +920,8 @@ def load_config(config_path: str, overrides=None) -> Config:
                 ocr_cls=_resolve(base_dir, ocr_cls_path),
                 ocr_rec=_resolve(base_dir, ocr_rec_path),
                 text=_resolve(base_dir, text_path),
+                object_det_input_wh=_parse_input_wh(model.get("object_det_input_size")),
+                object_det_pad=_parse_pad_mode(model.get("object_det_pad")),
             ),
             camera=CameraCfg(
                 source=camera["source"],
@@ -1009,6 +1066,8 @@ def load_config(config_path: str, overrides=None) -> Config:
         order_guard_cfg = OrderGuardCfg(
             timeout_sec=float(og.get("timeout_sec", OrderGuardCfg.timeout_sec)),
             max_item_qty=int(og.get("max_item_qty", OrderGuardCfg.max_item_qty)),
+            ticket_max_attempts=max(1, int(og.get("ticket_max_attempts", OrderGuardCfg.ticket_max_attempts))),
+            retry_moved_ratio=max(0.0, float(og.get("retry_moved_ratio", OrderGuardCfg.retry_moved_ratio))),
         )
 
         # 雲端上傳：舊 config 沒這一段也能載入，不寫 = 關閉
@@ -1024,6 +1083,12 @@ def load_config(config_path: str, overrides=None) -> Config:
             folders=[str(f) for f in folders] if folders else ["event"],
             module_dir=str(cu.get("module_dir", CloudUploadCfg.module_dir)),
             retry_sec=int(cu.get("retry_sec", CloudUploadCfg.retry_sec)),
+        )
+
+        # 即時訂單上傳：舊 config 沒這一段也能載入，不寫 = 關閉
+        ro = base.get("realtime_order") or {}
+        realtime_order_cfg = RealtimeOrderCfg(
+            enabled=bool(ro.get("enabled", RealtimeOrderCfg.enabled)),
         )
 
         # 除錯總覽圖：舊 config 沒這一段也能載入，整段用 dataclass 的預設值
@@ -1126,6 +1191,7 @@ def load_config(config_path: str, overrides=None) -> Config:
             dla_guard=dla_guard_cfg,
             order_guard=order_guard_cfg,
             cloud_upload=cloud_upload_cfg,
+            realtime_order=realtime_order_cfg,
             debug_sheet=debug_sheet_cfg,
             frame_label=frame_label_cfg,
             ocr_rec_save=ocr_rec_save_cfg,

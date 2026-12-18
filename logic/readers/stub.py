@@ -11,6 +11,7 @@ readers/stub.py
   （readers/candidates.py）：小傳票開的單就合併進訂單，大傳票開的單只記錄。
 - verify_cross : 主票、副票兩類都讀出內容時，比對品項，寫 log（[副票][傳票比對]），不影響訂單。
 副票的前提（主號跟主票相同才比對）、每張貼紙的副票比對、訂單結束那一行都在 readers/secondary.py。
+讀了 max_attempts 次都沒內容的紙先放下、換 ROI 內別張（readers/paper_retry.py）。
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from logic.readers.candidates import (
     MOVED, OTHER_ORDER, anchor_moved, classify_candidate, merge_into_order, record_secondary,
 )
 from logic.readers.debug_hooks import NO_DEBUG
+from logic.readers.paper_retry import give_up
 from logic.text_utils import normalize_text
 from utils.clip_video import get_now_iso_str
 
@@ -202,8 +204,13 @@ class StubReader:
                 tray=tray, rows=debug_rows,
             )
             gave_up = stub.attempts >= max_att
-            if gave_up:
-                target_item.is_checked = True
+            if gave_up and tray.opened_by == TICKET_KIND:
+                target_item.is_checked = True   # 副票：不再讀
+            elif gave_up:
+                # 還沒開單：先放下這張（留著追蹤、不再送 OCR），換 ROI 內別張小傳票讀
+                # （TrayStateMachine.rotate_failed_papers）。以前是標成已讀、LogicEngine 再把主位清掉，
+                # 但紙還在原地，下一幀又變成全新的主位從 0 次讀起，有菜單的那張永遠輪不到（2026-12-16 現場）
+                give_up(target_item)
             else:
                 target_item.stable_frames = 0
             if tray.opened_by == TICKET_KIND:
@@ -214,8 +221,9 @@ class StubReader:
                                                   else f"等待重讀（第 {stub.attempts}/{max_att} 次）")
                             + f"｜小傳票，{sec.primary_text(tray)}")
             elif gave_up:
-                logger.warning(
-                    f"[stub] tray={tray_id} 客戶聯 {stub.attempts}/{max_att} 次仍未讀出有效內容，放棄重試"
+                logger.info(
+                    f"[傳票輪替] tray={tray_id} 小傳票 {getattr(parse, 'ticket_no', None) or '-'} 讀 "
+                    f"{stub.attempts}/{max_att} 次都沒讀出有效內容，先放下這張"
                 )
             else:
                 logger.info(
@@ -402,20 +410,37 @@ class StubReader:
         secondary = tray.opened_by == TICKET_KIND
         dbg = dict(tray=tray, rows=debug_rows)
 
+        max_att = getattr(getattr(self.stub_parser, "cfg", None), "max_attempts", 3)
+
         def drop(outcome: str, accepted: bool = False) -> None:
             self.debug.ticket(tray_id, "ticket_extra", frame_crop, dt_boxes, rec_res,
                               order_number or "000", parsed_items, accepted=accepted,
                               outcome=outcome, **dbg)
             tray.extra_stubs.remove(stub)
 
+        def failed(outcome: str) -> str:
+            """這次沒讀出能用的內容：重讀，讀 max_attempts 次都沒有就先放下（留在清單裡追蹤、不再送 OCR，
+            被挪動才再讀一次；readers/paper_retry.py）。以前是從清單拿掉，但紙還在原地，下一幀就變成
+            全新的候選、排第一個又送 OCR，沒有菜單內容的那聯每秒插在貼紙前面重讀（2026-12-16 現場）。
+            回傳寫 log 用的「接下來怎麼做」"""
+            self.debug.ticket(tray_id, "ticket_extra", frame_crop, dt_boxes, rec_res,
+                              order_number or "000", parsed_items, accepted=False, outcome=outcome, **dbg)
+            n = f"{stub.attempts}/{max_att}"
+            if stub.attempts >= max_att:
+                give_up(target_item)
+                return f"讀 {n} 次仍沒有，先放下（挪動後再讀一次）"
+            target_item.stable_frames = 0
+            return f"等待重讀（第 {n} 次）"
+
         verdict, info = classify_candidate(tray, STUB_KIND, target_item, order_number)
         if verdict == OTHER_ORDER:
             if secondary:
                 sec.log_rejected(tray, STUB_KIND, target_item, order_number,
                                  sec.same_order_as_primary(tray, order_number)[1])
-            else:
-                logger.warning(f"[stub] tray={tray_id} 第二張小傳票單號 {order_number} 與目前訂單 {tray.order_number} 不同，忽略合併")
-            drop(f"忽略: 單號 {order_number} 與目前訂單 {tray.order_number} 不同（別筆訂單 / 單號未確認）")
+            then = failed(f"忽略: 單號 {order_number} 與目前訂單 {tray.order_number} 不同（別筆訂單 / 單號未確認）")
+            if not secondary:
+                logger.warning(f"[stub] tray={tray_id} 第二張小傳票單號 {order_number} 與目前訂單 "
+                               f"{tray.order_number} 不同，忽略合併，{then}")
             return
 
         if verdict == MOVED:
@@ -435,11 +460,11 @@ class StubReader:
 
         if not parsed_items:
             why = f"內容異常（{anomaly}）" if anomaly else "沒有解析出品項"
+            then = failed(f"讀取失敗: 另一張小傳票但{why}")
             if secondary:
-                sec.sec_log("讀取", f"{why}，淘汰後重新偵測｜候選小傳票 {order_number}，{sec.primary_text(tray)}")
+                sec.sec_log("讀取", f"{why}，{then}｜候選小傳票 {order_number}，{sec.primary_text(tray)}")
             else:
-                logger.warning(f"[stub] tray={tray_id} 第二張小傳票單號 {order_number} {why}，淘汰後重新偵測")
-            drop(f"淘汰: 另一張小傳票但{why}")
+                logger.warning(f"[stub] tray={tray_id} 第二張小傳票單號 {order_number} {why}，{then}")
             return
 
         stub.result = parse

@@ -188,6 +188,19 @@ class MqttBus:
 
     def publish_det_status(self, payload: dict) -> None:
         self.publish_json("events/detection_status", payload, retain=False, qos=1)
+
+    def publish_order_closed(self, payload: dict) -> None:
+        """即時訂單：events/order_closed，payload = {store_code, biz_date, orders: [CSV 那一列]}。
+
+        不走 publish_json：不隨 hold_publishes 延後，而且發不出去要讓呼叫端知道
+        （raise，由 LogicEngine 寫 WARNING；這筆等晚上的 CSV 上傳補上）。
+        """
+        if not self.client.is_connected():
+            raise ConnectionError("MQTT broker 未連線")
+        info = self.client.publish(self._topic("events/order_closed"),
+                                   json.dumps(payload, ensure_ascii=False), qos=1, retain=False)
+        if info.rc != mqtt.MQTT_ERR_SUCCESS:
+            raise RuntimeError(f"MQTT publish rc={info.rc}")
     
     def publish_record_status(
         self,

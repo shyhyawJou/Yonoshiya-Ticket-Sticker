@@ -248,14 +248,14 @@ class TrayTracker:
                 t_rect = tray_tickets[0].xyxy
                 t_xywhr = tray_tickets[0].xywhr
                 if tray.ticket is None:
-                    tray.ticket = TrackedItem(bbox=t_rect, xywhr=t_xywhr)
+                    tray.ticket = TrackedItem(bbox=t_rect, xywhr=t_xywhr, cls_name=tray_tickets[0].cls_name)
                 else:
                     if iou_poly_poly(t_rect, tray.ticket.bbox) > 0.7:
                         self._advance_stable(tray.ticket, t_rect, f"ticket@{tray.id}")
                         tray.ticket.bbox = t_rect
                         tray.ticket.xywhr = t_xywhr
                     else:
-                        tray.ticket = TrackedItem(bbox=t_rect, xywhr=t_xywhr)
+                        tray.ticket = TrackedItem(bbox=t_rect, xywhr=t_xywhr, cls_name=tray_tickets[0].cls_name)
             else:
                 if tray.ticket and not tray.ticket.is_ocr_busy:
                     tray.ticket.stable_frames = 0

@@ -161,6 +161,14 @@ class TextSystemDLA:
         self.orient_ambiguous_aspect = 0.7      # 長短比落在 [0.7, 1.4) 視為方向不明
         self.orient_ambiguous_area_ratio = 0.5  # 方向不明的框需佔總面積多少才啟動補救
         self.orient_retry_conf_thresh = 1.01    # 原樣/轉180 的最佳信心低於此值, 才再比順轉/逆轉 90（> 1 = 一律比）
+        # 2026-12-11: 貼紙的品名框是正方形時, 看「品名框哪一側有字」定方向(見 _square_box_text_side)。
+        #   現場「玉子」原樣讀成「肉」1.000(模糊比對算 肉大盛 = 菜單)、順轉 90「玉子」1.000, 菜單與信心都平手,
+        #   平手取先出現的原樣 → 同一張讀 8 次錯 6 次。讀分數分不出來的, 版面分得出來: 方形品名的貼紙很乾淨,
+        #   只有正中間的品名和正下方一行「伝票No ○○○」。四側各找墨跡塊, 字只會在一側。
+        #   只數墨跡塊、不讀那行字。12/10~12/11 的 1079 個方形框貼紙(696 個有參考答案 = 四個方向只有一個讀到
+        #   菜名且信心 >= 0.95): 對 691、錯 0、分不出 10(分不出就照舊比分數); 有字的那側通常 4~8 塊, 其他 0~1 塊。
+        self.orient_ink_min_blobs = 2           # 有字的那側至少幾塊墨跡
+        self.orient_ink_ratio = 2.0             # 而且至少是第二多那側的幾倍(第二多是 0 時當 1 算)
         # 正方形框選方向時用的「這段字是不是菜單上的名字」(text -> bool)。由 TaskContext 注入貼紙比對器的判斷;
         # None(離線工具)= 只比 rec 信心。只用在 obj_type == "sticker"
         self.text_check = None
@@ -183,6 +191,9 @@ class TextSystemDLA:
         # 這次讀取裡每一輪 run_rec 的（rec_res, 實際送進 rec 的每個框小圖）。方向比對 / 重讀會讓同一次讀取跑好幾輪，
         # 最後採用哪一輪，用回傳的 rec_res 物件去對（rec_crops_for）。只存參考，不複製影像
         self._rec_log = []
+        # 正方形品名框定方向時找到的那一側墨跡範圍（原始 crop 座標的 4 點框，_predict_ambiguous 寫）。
+        # AsyncOCR 換算成轉正後的座標放進 metadata["orient_ink"]，疊圖畫成跟 det 框一樣的綠框
+        self.orient_ink = []
 
     def _save_debug_image(self, img, filename):
         """儲存 debug 圖片"""
@@ -1090,11 +1101,84 @@ class TextSystemDLA:
             reads.append((rec_res, boxes, is_flip))
         return reads
 
+    # 字在品名框的哪一側 → 要怎麼轉, 那行字才會在品名正下方((is_rotated_90, is_flip), 同 _predict_ambiguous)
+    _INK_SIDE_ORIENT = {"below": (False, False), "above": (False, True),
+                        "right": (True, False), "left": (True, True)}
+    _INK_SIDE_NAME = {"below": "下", "above": "上", "right": "右", "left": "左"}
+
+    def _square_box_text_side(self, img, dt_boxes):
+        """
+        正方形品名框的貼紙: 品名框四側各找墨跡塊(字), 字只會在品名正下方那一側(「伝票No ○○○」那行)。
+        回傳 (side 或 None, {side: 塊數}, 那一側墨跡的外框 4 點 或 None); 分不出來(字太少、兩側都有)時 side = None。
+
+        只數墨跡塊、不讀字(rec 不一定看得懂「伝票No」, 也不需要)。
+        品名框 = 落在正方形區間、面積最大的 det 框。墨跡 = 局部二值化後比周圍暗的連通塊;
+        太小(雜點)、太大(框線、貼紙邊緣、背景)的不算, 四周留 4% 不看(裁切邊常帶到背景)。
+        每側找的範圍: 往外 0.05~0.9 個品名框邊長, 沿著框的方向左右各多 1/4(伝票No 那行比兩個字的品名寬)。
+        """
+        name_box, name_area = None, 0.0
+        for box in dt_boxes:
+            b = np.asarray(box, dtype=np.float64).reshape(-1, 2)
+            w = float(np.linalg.norm(b[0] - b[1]))
+            h = float(np.linalg.norm(b[0] - b[3]))
+            if w <= 0.0 or h <= 0.0 or not (self.orient_ambiguous_aspect <= h / w < ORIENT_VERTICAL_ASPECT):
+                continue
+            if w * h > name_area:
+                name_box, name_area = b, w * h
+        if name_box is None:
+            return None, {}, None
+
+        g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
+        H, W = g.shape[:2]
+        x0, y0 = name_box.min(0)
+        x1, y1 = name_box.max(0)
+        bw, bh = x1 - x0, y1 - y0
+        s = max(bw, bh)
+        # 局部二值化（比周圍暗 12 以上才算墨）：裁切邊常帶到一條暗的背景，整張 Otsu 會把它當墨，
+        # 它跟「伝票No」黏成一大塊被當框線丟掉、對面那側反而撿到背景碎片（2026-12-11 兩張 お新香 判反）。
+        # 12/10~12/11 的 1079 個方形框（696 個有參考答案）：Otsu 對 688 錯 2，局部二值化對 691 錯 0
+        block = max(11, int(0.4 * s) | 1)
+        ink = (cv2.adaptiveThreshold(g, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, block, 12) > 0
+               ).astype(np.uint8)
+        regions = {
+            "below": (x0 - .25 * bw, y1 + .05 * s, x1 + .25 * bw, y1 + .9 * s),
+            "above": (x0 - .25 * bw, y0 - .9 * s, x1 + .25 * bw, y0 - .05 * s),
+            "right": (x1 + .05 * s, y0 - .25 * bh, x1 + .9 * s, y1 + .25 * bh),
+            "left": (x0 - .9 * s, y0 - .25 * bh, x0 - .05 * s, y1 + .25 * bh),
+        }
+        mx, my = 0.04 * W, 0.04 * H
+        counts, blobs_of = {}, {}
+        for side, (ax, ay, bx, by) in regions.items():
+            rx0, ry0 = int(max(ax, mx)), int(max(ay, my))
+            rx1, ry1 = int(min(bx, W - mx)), int(min(by, H - my))
+            blobs = []
+            if rx1 - rx0 > 3 and ry1 - ry0 > 3:
+                _, _, stats, _ = cv2.connectedComponentsWithStats(ink[ry0:ry1, rx0:rx1], connectivity=8)
+                for x, y, w, h, area in stats[1:]:
+                    if area >= 6 and 0.06 * s <= max(w, h) <= 0.8 * s:
+                        blobs.append((rx0 + x, ry0 + y, rx0 + x + w, ry0 + y + h))
+            counts[side] = len(blobs)
+            blobs_of[side] = blobs
+
+        ranked = sorted(counts, key=counts.get, reverse=True)
+        top, second = counts[ranked[0]], counts[ranked[1]]
+        if top < self.orient_ink_min_blobs or top < self.orient_ink_ratio * max(second, 1):
+            return None, counts, None
+        bl = np.asarray(blobs_of[ranked[0]], dtype=np.float32)
+        bx0, by0 = bl[:, 0].min(), bl[:, 1].min()
+        bx1, by1 = bl[:, 2].max(), bl[:, 3].max()
+        poly = np.array([[bx0, by0], [bx1, by0], [bx1, by1], [bx0, by1]], dtype=np.float32)
+        return ranked[0], counts, poly
+
     def _predict_ambiguous(self, ori_im, dt_boxes, obj_type):
         """
         框近乎正方形(幾何無解)時, 四個方向都讀過, 先取讀出菜名的(text_check), 再取平均 rec 信心最高者。
         cls 在兩個字的短框上過不了 cls_thresh, 所以 180 度不交給 cls,
         而是跟 90 度一樣明確讀一次來比。
+
+        貼紙另外先看版面(_square_box_text_side): 品名框只有一側有字時, 那行字轉到正下方的方向直接採用
+        (那個方向要讀得到字), 不比分數 —— 錯的方向也能讀到菜名、信心 1.000(玉子 → 肉 → 肉大盛)。
+        分不出哪側有字時照舊比分數。
 
         回傳 (rec_res, dt_boxes, is_flip, is_rotated_90), 四種組合對應
         _worker_loop 的 rot_code: 原樣 / ROTATE_180 / ROTATE_90_CLOCKWISE /
@@ -1112,11 +1196,17 @@ class TextSystemDLA:
         def score(c):
             return (menu_hits(c[1]), self._mean_rec_conf(c[1]))
 
+        # 貼紙：品名框哪一側有字（座標是轉向前的原圖，所以要在讀之前、用原始 det 框算）
+        ink_side, ink_counts, ink_poly = (None, {}, None)
+        if obj_type == "sticker":
+            ink_side, ink_counts, ink_poly = self._square_box_text_side(ori_im, dt_boxes)
+
         # (is_rotated_90, rec_res, dt_boxes, is_flip); max 遇到同分取先出現的, 所以平手時偏好原樣
         cands = [(False,) + r for r in self._read_both_flips(ori_im, dt_boxes, obj_type)]
         best = max(cands, key=score)
 
-        if self._mean_rec_conf(best[1]) < self.orient_retry_conf_thresh:
+        if (self._mean_rec_conf(best[1]) < self.orient_retry_conf_thresh
+                or ink_side in ("right", "left")):
             self.prof["path"].append("含90度")
             rotated_im = cv2.rotate(ori_im, cv2.ROTATE_90_CLOCKWISE)
             r_dt_boxes, _ = self.run_det(rotated_im)
@@ -1130,9 +1220,28 @@ class TextSystemDLA:
             f"{'' if check is None else ('，菜單' if menu_hits(rec) else '，非菜單')})"
             for rot90, rec, _, flip in cands
         )
+
+        ink_note = ""
+        if ink_counts:
+            counts_txt = " ".join(f"{self._INK_SIDE_NAME[k]}{v}" for k, v in ink_counts.items())
+            if ink_side is None:
+                ink_note = f" | 品名框四側墨跡 {counts_txt}：分不出哪側有字，照分數"
+            else:
+                want = self._INK_SIDE_ORIENT[ink_side]
+                pick = next((c for c in cands if (c[0], c[3]) == want), None)
+                if pick is not None and any(t for t, _ in pick[1]):
+                    by_score = names[(best[0], best[3])]
+                    best = pick
+                    self.orient_ink = [ink_poly]
+                    ink_note = (f" | 品名框四側墨跡 {counts_txt}：字在{self._INK_SIDE_NAME[ink_side]}側 → {names[want]}"
+                                + ("" if by_score == names[want] else f"（只比分數會選 {by_score}）"))
+                else:
+                    ink_note = (f" | 品名框四側墨跡 {counts_txt}：字在{self._INK_SIDE_NAME[ink_side]}側，"
+                                f"但 {names[want]} 讀不到字，照分數")
+
         is_rotated_90, rec_res, dt_boxes, is_flip = best
         logger.info(
-            f"[方向補救] 文字框近乎正方形, 方向比對: {summary} "
+            f"[方向補救] 文字框近乎正方形, 方向比對: {summary}{ink_note} "
             f"-> 採用 {names[(is_rotated_90, is_flip)]}"
         )
         return rec_res, dt_boxes, is_flip, is_rotated_90
@@ -1624,10 +1733,21 @@ class AsyncOCR:
                     rot_code = None
 
                 T_total = affine_to_homogeneous(M)
+                R_crop = np.eye(3)      # 原始 crop → 轉正後 crop
 
                 if rot_code is not None:
-                    T_total = _ROTATE_MATRIX_FN[rot_code](w0, h0) @ T_total
+                    R_crop = _ROTATE_MATRIX_FN[rot_code](w0, h0)
+                    T_total = R_crop @ T_total
                     frame_crop = cv2.rotate(frame_crop, rot_code)
+
+                # 正方形品名框定方向時找到的那側墨跡（原始 crop 座標）→ 轉正後座標，跟 dt_boxes 同一個座標系，
+                # 疊圖用 M_inv_full 換回全幀畫綠框（manager/overlay_renderer.py）
+                ink_polys = getattr(self.ocr_sys, "orient_ink", None) or []
+                if ink_polys:
+                    metadata['orient_ink'] = [
+                        (np.c_[np.asarray(p, dtype=np.float64).reshape(-1, 2), np.ones(4)] @ R_crop.T)[:, :2].tolist()
+                        for p in ink_polys
+                    ]
 
                 if layout is not None:
                     # 版面交給解析器（OrderParser 的 CV 輔助），不用再算一次；

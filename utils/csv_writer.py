@@ -128,12 +128,12 @@ class CsvWriter:
         self._part_stamp = datetime.now().strftime("%H%M%S")
         self._part_videos = []
 
-    def _get_current_filename(self) -> str:
+    def _get_current_filename(self, date_str: str) -> str:
         """
         決定這一列要寫進哪個檔案,必要時換日 / 換份,並確保資料夾存在。
         例如: /mnt/reserved/record/stream/20260911/csv_logs/20260911_7d2f.csv
         """
-        date_str = datetime.now().strftime("%Y%m%d")
+        # date_str = datetime.now().strftime("%Y%m%d")
 
         if date_str != self._part_date:
             # 跨日 (或第一次寫入): 重新從第 1 份開始
@@ -331,19 +331,32 @@ class CsvWriter:
             f"損壞那幾筆的內容已無法還原"
         )
 
+    @classmethod
+    def format_row(cls, data: dict) -> dict[str, str]:
+        """與讀回 CSV 的欄位、字串完全相同，供寫檔與即時訂單共用。"""
+        row = {}
+        for key in cls.FIELDNAMES:
+            value = data.get(key)
+            if isinstance(value, (dict, list)):
+                value = json.dumps(value, ensure_ascii=False)
+            elif isinstance(value, float):
+                value = round(value, 2)
+            row[key] = "" if value is None else str(value)
+        return row
+
     def _worker(self):
         # "ticket_capture", "final_tray_capture",
         fieldnames = self.FIELDNAMES
 
         while self.running:
             try:
-                data = self.queue.get(timeout=1.0)
+                biz_date, data = self.queue.get(timeout=1.0)
             except queue.Empty:
                 continue
 
             current_filename = None
             try:
-                current_filename = self._get_current_filename()
+                current_filename = self._get_current_filename(biz_date)
                 self._repair_after_power_loss(current_filename)
                 # 空檔也要寫標題：剛建檔就斷電的話，修復後會剩一個 0 byte 的檔案
                 write_header = (not os.path.exists(current_filename)
@@ -354,18 +367,7 @@ class CsvWriter:
                     if write_header:
                         writer.writeheader()
 
-                    row_to_write = {}
-                    for k in fieldnames:
-                        val = data.get(k)
-                        if val is None:
-                            row_to_write[k] = ""
-                        elif isinstance(val, (dict, list)):
-                            row_to_write[k] = json.dumps(val, ensure_ascii=False)
-                        elif isinstance(val, float):
-                            row_to_write[k] = round(val, 2)
-                        else:
-                            row_to_write[k] = val
-
+                    row_to_write = self.format_row(data)
                     writer.writerow(row_to_write)
                     # 落盤才算寫完：只 close 的話資料可能還在 page cache，
                     # 這時跳電就會變成上面那種 NUL 列。一筆訂單才寫一次，成本可忽略。
@@ -423,7 +425,7 @@ class CsvWriter:
 
         return True
 
-    def log(self, data: dict):
+    def log(self, data: dict, *, biz_date: str | None = None):
         if self._is_empty_row(data):
             logger.warning(
                 f"[CsvWriter] 丟棄一列空資料 (單號與所有品項皆空): "
@@ -432,7 +434,7 @@ class CsvWriter:
                 f"video={data.get('video_file')}"
             )
             return
-        self.queue.put(data)
+        self.queue.put((biz_date or datetime.now().strftime("%Y%m%d"), data))
 
     def stop(self):
         self.running = False
