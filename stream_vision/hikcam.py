@@ -529,9 +529,118 @@ class HikCamera:
         logger.debug('=' * 78)
         return result
 
-    def list_all_camera_parameters(self, xml_path='./camera_features.xml'):
+    def _read_feature_value(self, name):
+        """用 Get*Value 讀單一參數的目前值，回傳 (型別, 字串)；讀不到回 None。
+        只用 Get 類 API（取像中也能呼叫），跟 display_camera_parameters 一樣。"""
+        bval = c_bool()
+        if self.cam.MV_CC_GetBoolValue(name, bval) == 0:
+            return 'bool', str(bool(bval.value))
+        ival = MVCC_INTVALUE_EX()
+        if self.cam.MV_CC_GetIntValueEx(name, ival) == 0:
+            return 'int', str(ival.nCurValue)
+        fval = MVCC_FLOATVALUE()
+        if self.cam.MV_CC_GetFloatValue(name, fval) == 0:
+            return 'float', repr(float(fval.fCurValue))
+        eval_ = MVCC_ENUMVALUE()
+        if self.cam.MV_CC_GetEnumValue(name, eval_) == 0:
+            text = str(eval_.nCurValue)
+            entry = MVCC_ENUMENTRY()
+            entry.nValue = eval_.nCurValue
+            if self.cam.MV_CC_GetEnumEntrySymbolic(name, entry) == 0:
+                sym = HikDeviceManager.decoding_char(entry.chSymbolic)
+                if sym:
+                    text = f"{sym} ({eval_.nCurValue})"
+            return 'enum', text
+        sval = MVCC_STRINGVALUE()
+        if self.cam.MV_CC_GetStringValue(name, sval) == 0:
+            return 'string', HikDeviceManager.decoding_char(sval.chCurValue)
+        return None
+
+    def export_camera_features(self, xml_path):
+        """把目前相機參數的「名稱 = 目前值」寫到 xml_path（純文字，副檔名 .xml 只是命名）。除錯用，回傳 (成功與否, 說明)。
+
+        為什麼不用 MV_CC_FeatureSave：它在取像中呼叫會回 ret[0x80000003]（MV_E_CALLORDER，呼叫順序錯誤），
+        開機時（StartGrabbing 之前）才能用。這裡改成對開機時解析出來的參數名稱逐一用 Get*Value 讀目前值，
+        完全不碰取像。格式因此不是海康原生的 FeatureSave 輸出，不能拿去 FeatureLoad。
+
+        先寫到暫存檔，成功才用 os.replace 換掉正式檔。不碰 config.yaml、不改任何相機參數，也不會丟例外。
+        """
+        tmp_path = f"{xml_path}.tmp"
+        # 非阻塞：release() 正在跑 / 另一次匯出還沒結束 → 直接放棄，不要卡住呼叫的人
+        if not HikCamera._feature_lock.acquire(blocking=False):
+            return False, "相機忙碌中（正在釋放或另一次匯出），略過"
+        try:
+            if not self._is_open:
+                return False, "相機尚未開啟"
+            names = list(getattr(self, "_feature_names", None) or [])
+            # config 裡的參數（ExposureTime、Gain…）一定要列：開機的 FeatureSave 快照不見得每個都有
+            # （GenApi 只存「可存檔」的節點），名稱清單漏了就整項消失
+            try:
+                for n in (self.cfg.camera_params.get('hik') or {}):
+                    if n not in names:
+                        names.append(n)
+            except Exception:
+                pass
+            if not names:
+                return False, "沒有參數名稱清單（開機時的參數列舉失敗），無法匯出"
+            lines = []
+            skipped = 0
+            skipped_names = []
+            for name in names:
+                try:
+                    got = self._read_feature_value(name)
+                except Exception:
+                    got = None
+                if got is None:
+                    skipped += 1
+                    skipped_names.append(name)
+                    continue
+                typ, text = got
+                lines.append(f"{name}\t{text}\t# {typ}")
+            if not lines:
+                return False, f"{len(names)} 個參數一個都讀不到"
+            header = [
+                f"# camera features snapshot  {time.strftime('%Y-%m-%d %H:%M:%S')}",
+                f"# name<TAB>current value<TAB># type    (read via Get*Value; {len(lines)} read, {skipped} skipped)",
+            ]
+            footer = [f"# skipped (read failed): {', '.join(skipped_names)}"] if skipped_names else []
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                f.write("\n".join(header + lines + footer) + "\n")
+            os.replace(tmp_path, xml_path)
+            return True, f"{xml_path}（{len(lines)} 項，略過 {skipped} 項）"
+        except OSError as e:
+            return False, f"寫檔失敗：{e}"
+        finally:
+            HikCamera._feature_lock.release()
+            try:
+                if os.path.exists(tmp_path):
+                    os.remove(tmp_path)
+            except OSError:
+                pass
+
+    def _features_xml_path(self):
+        """相機參數快照的存放路徑：<camera_xml.root_dir>/camera_features_YYYYMMDD.xml
+        （跟 cmd/camera_xml 匯出的同一個檔，同一天只留最新的）。
+
+        資料夾建不起來（沒掛載、沒權限）時退回系統暫存資料夾：開機流程不能因為存快照而失敗。
+        """
+        import tempfile
+        name = f"camera_features_{time.strftime('%Y%m%d')}.xml"
+        try:
+            root = getattr(getattr(self.cfg, "camera_xml", None), "root_dir", None) or "/mnt/reserved/camera_params"
+            d = Path(str(root))
+            d.mkdir(parents=True, exist_ok=True)
+            return str(d / name)
+        except Exception as e:
+            fallback = Path(tempfile.gettempdir()) / name
+            logger.warning(f"camera_xml 資料夾無法使用 ({e!r})，相機參數快照改存 {fallback}")
+            return str(fallback)
+
+    def list_all_camera_parameters(self, xml_path=None):
         """
         列出相機所有可用參數（非僅 config 中列出的）。
+
+        xml_path 不給 = 存到 camera_xml.root_dir（見 _features_xml_path），不再寫到程式的工作目錄。
 
         做法：
         1. 用 MV_CC_FeatureSave 匯出目前參數快照（注意：這其實是海康的
@@ -545,6 +654,8 @@ class HikCamera:
             logger.warning("camera is not open, cannot query parameter range!")
             return {}
 
+        if xml_path is None:
+            xml_path = self._features_xml_path()
         ret = self.cam.MV_CC_FeatureSave(xml_path)
         if ret != 0:
             logger.warning(f"cannot dump camera feature snapshot, ret[0x{ret:x}]")
@@ -552,6 +663,7 @@ class HikCamera:
 
         names = self._parse_param_names(xml_path)
         logger.debug(f"found {len(names)} candidate parameter names")
+        self._feature_names = names   # cmd/camera_xml 匯出時用這份名稱清單逐一讀目前值
 
         if not names:
             logger.warning("no parameter name parsed, check file format manually")
@@ -761,11 +873,25 @@ class HikCamera:
         return self._is_open
 
     # ---------------- 關閉相機 ----------------
+    # 匯出相機參數 xml（export_camera_features）與 release() 共用的鎖：匯出進行中不要銷毀 handle。
+    # 放在 class 層級：__init__ 的 open() 失敗時會直接呼叫 release()，那時實例屬性還沒建好。
+    _feature_lock = threading.Lock()
+
     def release(self):
         """
         完整關閉流程：停止取流 → 關閉裝置 → 銷毀 handle → 反初始化 SDK
         任何步驟失敗都不中斷，盡量釋放所有資源（相機 + SDK 都會處理）。
+
+        若正好有一次 export_camera_features 在跑，最多等 3 秒讓它結束；等不到也照樣釋放，不會卡住關機。
         """
+        got = HikCamera._feature_lock.acquire(timeout=3.0)
+        try:
+            self._release_impl()
+        finally:
+            if got:
+                HikCamera._feature_lock.release()
+
+    def _release_impl(self):
         if self._is_grabbing:
             ret = self.cam.MV_CC_StopGrabbing()
             if ret != 0:
