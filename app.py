@@ -634,6 +634,7 @@ class StreamManager:
                 # 往前撥一年多時，用牆上時鐘算會讓 watchdog 以為已錄了一年、立刻強制收尾
                 # （2026-10-02 現場：start_time=2025-05-30 的那筆 NGtoOK）。
                 mono_ts = time.monotonic()
+                # self._save_full_screen(tag="val_data")
                 self.event_recorder.feed(record_frame, now_ts) # 事件觸發影片
                 self.manual_recorder.feed(record_frame, now_ts)   # 人工觸發錄影
                 if self.continuous_enabled:
