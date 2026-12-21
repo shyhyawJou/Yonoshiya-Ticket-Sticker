@@ -223,8 +223,6 @@ csv_log:
     folder: csv_logs
     video_category: event
     max_video_size: null
-camera_xml:
-    root_dir: /mnt/reserved/camera_params
 debug_sheet:
     enabled: true
     mode: all

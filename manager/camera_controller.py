@@ -158,22 +158,6 @@ class CameraController:
         if self.capture is not None:
             self.capture._save_camera_config()
 
-    def export_camera_features(self, xml_path) -> tuple:
-        """除錯用：把相機目前的參數快照寫成 xml。回傳 (成功與否, 說明)，不丟例外。
-        只有海康相機（HikCamera）支援；其他相機、或重啟相機中，直接回失敗。"""
-        try:
-            if self.is_reloading:
-                return False, "相機重啟中"
-            cap = self.capture
-            if cap is None:
-                return False, "相機尚未就緒"
-            export = getattr(cap, "export_camera_features", None)
-            if export is None:
-                return False, f"{type(cap).__name__} 不支援匯出相機參數 xml"
-            return export(xml_path)
-        except Exception as e:
-            return False, f"例外：{e!r}"
-
     # ---------- 內部 ----------
 
     def _open(self) -> None:

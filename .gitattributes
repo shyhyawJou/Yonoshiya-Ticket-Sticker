@@ -1,0 +1,17 @@
+# 強制 LF
+*.py eol=lf
+*.json eol=lf
+*.yaml eol=lf
+*.yml eol=lf
+*.conf eol=lf
+*.cfg eol=lf
+*.ini eol=lf
+*.toml eol=lf
+*.txt eol=lf
+*.sh eol=lf
+*.md eol=lf
+*.example eol=lf
+*.env eol=lf
+.gitignore eol=lf
+.gitattributes eol=lf
+*.service eol=lf

@@ -283,17 +283,6 @@ class PresetRoiCfg:
     ROI_FIELDS = ("ticket_roi", "object_roi", "packing_roi")
 
 @dataclass
-class CameraXmlCfg:
-    """
-    cmd/camera_xml（除錯用）匯出相機參數快照的資料夾。
-    檔名固定 camera_features_<YYYYMMDD>.xml，同一天後存的蓋掉前面的，不同日期的舊檔不清。
-    整段可以不寫，不寫 = 用預設值 —— 機器上的 config.yaml（執行期會被改寫，算狀態）因此不需要為這個功能改動。
-    刻意放在 csv_log.root_dir（/mnt/reserved/record/stream）之外：那底下的日期資料夾每天會被 rclone move 搬走。
-    """
-    root_dir: str = "/mnt/reserved/camera_params"
-
-
-@dataclass
 class CsvLogCfg:
     """
     訂單 CSV log 的落地位置與切檔規則。
@@ -618,7 +607,6 @@ class Config:
     menus_mapping: List[MappingCasesCfg]
     small_order_ticket: List[SmallOrderTicketCfg] = field(default_factory=list)
     csv_log: CsvLogCfg = field(default_factory=CsvLogCfg)
-    camera_xml: CameraXmlCfg = field(default_factory=CameraXmlCfg)
     dla_guard: DlaGuardCfg = field(default_factory=DlaGuardCfg)
     order_guard: OrderGuardCfg = field(default_factory=OrderGuardCfg)
     cloud_upload: CloudUploadCfg = field(default_factory=CloudUploadCfg)
@@ -1064,12 +1052,6 @@ def load_config(config_path: str, overrides=None) -> Config:
             max_video_size=cl.get("max_video_size", CsvLogCfg.max_video_size),
         )
 
-        # 相機參數 xml 匯出位置（cmd/camera_xml，除錯用）：舊 config 沒這一段也能載入，用預設值；寫空字串也視為預設
-        cx = base.get("camera_xml") or {}
-        camera_xml_cfg = CameraXmlCfg(
-            root_dir=str(cx.get("root_dir") or CameraXmlCfg.root_dir).strip() or CameraXmlCfg.root_dir,
-        )
-
         # DLA 載入守衛：舊 config 沒這一段也能載入，整段用 dataclass 的預設值
         dg = base.get("dla_guard") or {}
         dla_guard_cfg = DlaGuardCfg(
@@ -1206,7 +1188,6 @@ def load_config(config_path: str, overrides=None) -> Config:
             menu_distinct=alias_know.distinct,
             modifier_knowledge=modifier_knowledge,
             csv_log=csv_log,
-            camera_xml=camera_xml_cfg,
             dla_guard=dla_guard_cfg,
             order_guard=order_guard_cfg,
             cloud_upload=cloud_upload_cfg,

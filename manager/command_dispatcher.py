@@ -1,9 +1,6 @@
 from __future__ import annotations
 
-import threading
-import time
 import traceback
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from loguru import logger
@@ -33,9 +30,7 @@ class CommandDispatcher:
             "record": self._on_manual_recording,
             "continuous_record": self._on_continuous_recording,
             "preset_roi": self._on_preset_roi,
-            "camera_xml": self._on_camera_xml,
         }
-        self._camera_xml_busy = threading.Lock()
 
     def _flip_roi_points(self, points, width: int, height: int, flip_x: bool, flip_y: bool):
         flipped = []
@@ -189,41 +184,6 @@ class CommandDispatcher:
             logger.warning("[SNAPSHOT] tmp_frame 尚未就緒，略過截圖")
             return 0
         logger.success("[SNAPSHOT] CAPTURE done.")
-
-    def _on_camera_xml(self, payload: dict) -> None:
-        """除錯用：cmd/camera_xml {"action": "export"} → 把相機參數快照存成 <camera_xml.root_dir>/camera_features_YYYYMMDD.xml。
-
-        刻意做得「不影響系統」：不通知 App、不送任何 MQTT 回報、不改 config.yaml 和相機參數；
-        實際工作丟到背景執行緒（不卡住 MQTT 收訊），所有失敗只記 log、不往外丟例外。
-        """
-        try:
-            action = payload.get("action") if isinstance(payload, dict) else None
-            if action != "export":
-                logger.warning(f"[CAMERA_XML] 不支援的內容（要 {{\"action\": \"export\"}}）: {payload}")
-                return
-            threading.Thread(target=self._export_camera_xml, name="camera-xml-export", daemon=True).start()
-        except Exception:
-            logger.error(f"[CAMERA_XML] 啟動匯出失敗: {traceback.format_exc()}")
-
-    def _export_camera_xml(self) -> None:
-        if not self._camera_xml_busy.acquire(blocking=False):
-            logger.warning("[CAMERA_XML] 上一次匯出還沒結束，略過這次")
-            return
-        try:
-            cfg = getattr(getattr(self.manager, "task", None), "cfg", None)
-            root_dir = getattr(getattr(cfg, "camera_xml", None), "root_dir", None)
-            out_dir = Path(str(root_dir))
-            out_dir.mkdir(parents=True, exist_ok=True)
-            path = out_dir / f"camera_features_{time.strftime('%Y%m%d')}.xml"
-            ok, msg = self.manager.camera.export_camera_features(path)
-            if ok:
-                logger.success(f"[CAMERA_XML] 已匯出 {msg}")
-            else:
-                logger.warning(f"[CAMERA_XML] 匯出失敗：{msg}")
-        except Exception:
-            logger.error(f"[CAMERA_XML] 匯出時發生例外: {traceback.format_exc()}")
-        finally:
-            self._camera_xml_busy.release()
 
     def _on_manual_recording(self, payload: dict) -> None:
         m = self.manager
