@@ -178,8 +178,19 @@ class CameraController:
 
     def _open(self) -> None:
         if self.cfg.runtime.camera.device == 'hik':
-            logger.info("使用工業相機 (HIK)...")
-            self.capture = HikCamera(self.cfg.runtime.camera.source, self.cfg, self.bus)
+            # 自動判斷：找得到 USB 相機（v4l2）就當作 HJ 相機，找不到就是海康。每次開相機（含 reload）都重新判斷
+            hj_dev = self._find_hj_device()
+            if hj_dev:
+                from stream_vision.hj_capture import HJCapture, HJ_FRAME_WH
+                logger.info(f"使用 HJ USB 相機 ({hj_dev}, {HJ_FRAME_WH[0]}x{HJ_FRAME_WH[1]})...")
+                w, h = self.cfg.runtime.camera.width, self.cfg.runtime.camera.height
+                if (w, h) != tuple(HJ_FRAME_WH):
+                    logger.warning(f"[HJ] 取像解析度 {HJ_FRAME_WH} 與 config runtime.camera 的 {(w, h)} 不同，"
+                                   f"ROI 座標等以 config 解析度為準的設定不會自動換算")
+                self.capture = HJCapture(HJ_FRAME_WH)
+            else:
+                logger.info("使用工業相機 (HIK)...")
+                self.capture = HikCamera(self.cfg.runtime.camera.source, self.cfg, self.bus)
         elif self.cfg.runtime.camera.device == 'aravis':
             ctrl_dict = self.cfg.camera_params['aravis']
             features_str = " ".join([f"{k}={v}" for k, v in ctrl_dict.items()])
@@ -200,7 +211,19 @@ class CameraController:
         if not self.capture.isOpened():
             raise ValueError("Failed to open camera.")
 
-        logger.success(f'opened [{self.cfg.runtime.camera.device}] camera !')
+        # 自動判斷後 config 的 device 仍寫 hik，所以 log 要看實際開的是哪一種
+        cam_name = 'HJ' if getattr(self.capture, 'is_hj', False) else self.cfg.runtime.camera.device
+        logger.success(f'opened [{cam_name}] camera !')
+
+    @staticmethod
+    def _find_hj_device() -> Optional[str]:
+        """有接 HJ（USB）相機回傳裝置路徑，沒有（或偵測模組載不進來）回 None → 當作海康。"""
+        try:
+            from stream_vision.hj_capture import find_hj_device
+        except Exception as e:
+            logger.warning(f"[CAMERA] 無法載入 HJ 相機模組，當作海康相機: {e!r}")
+            return None
+        return find_hj_device()
 
     def _enqueue_frame(self, frame) -> None:
         if self.frame_queue.full():

@@ -135,6 +135,16 @@ camera:
 `width/height` 不只是影像大小 —— **`preset_roi` 的座標、App 送來的 ROI 座標都是以這組解析度為基準**，
 改了之後原本的 ROI 座標全部會對不上，要一起重設。
 
+**相機自動判斷（`device: hik` 時）**：每次開相機（開機、`reload`）都先用 `v4l2-ctl --list-devices` 找 USB 相機
+（裝置名稱同時含 `USB` 與 `Camera`，`stream_vision/HJ_camera.py::Camera.find_usb_camera`）：
+找得到就當作 **HJ 相機**（`stream_vision/hj_capture.py`，取像 2592x1944，目前寫死），找不到就是海康。
+`aravis` 不受影響。log：`使用 HJ USB 相機 (/dev/video2, 2592x1944)...` 或 `使用工業相機 (HIK)...`。
+
+- HJ 相機沒有海康的參數：`cmd/hardware_ctrl`、`cmd/camera_xml`、`cmd/img_reverse_xy` 都不會出錯，但只記警告、不生效。
+- HJ 的解析度跟 config 的 `width/height` 不同時，開機會記一筆警告；`preset_roi` 座標等仍以 config 的解析度為準，不會自動換算。
+- 機器要有 `v4l2-ctl`（Yocto：`v4l-utils`）才偵測得到 HJ；沒有的話一律當作海康（log 會記一行 info）。
+- 插拔相機要重啟程式才會重新判斷。
+
 ### `runtime.stream` — MJPEG 預覽
 
 ```yaml
