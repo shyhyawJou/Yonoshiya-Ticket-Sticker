@@ -272,6 +272,17 @@ def test_only_latest_ticket_crops_are_kept_in_memory(tmp_path):
     assert [e.crop is not None for e in ev] == [False] * 6 + [True] * 4
 
 
+def test_accepted_ticket_crop_survives_later_failed_reads(tmp_path):
+    """2026-12-17 單號 413：大傳票讀成功，之後小傳票讀 4 次都失敗；成功的那張不能被擠出最新 4 張。"""
+    ds = DebugSheet(make_cfg(tmp_path), tmp_path, ROOT)
+    ds.record_ocr("t1", "ticket", np.zeros((50, 50, 3), np.uint8), [], [], {"n": 0, "accepted": True})
+    for i in range(1, 5):
+        ds.record_ocr("t1", "ticket", np.zeros((50, 50, 3), np.uint8), [], [], {"n": i, "accepted": False})
+    ev = ds._evidence["t1"]
+    assert len(ev) == 5, "文字紀錄一筆都不能少"
+    assert [e.crop is not None for e in ev] == [True, False, True, True, True]
+
+
 def test_malformed_ocr_input_does_not_raise(tmp_path):
     ds = DebugSheet(make_cfg(tmp_path), tmp_path, ROOT)
     ds.record_ocr("t1", "sticker", None, [[1, 2]], [("x",)], {})        # 框不是 4 點、rec 缺信心

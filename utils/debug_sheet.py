@@ -1197,11 +1197,19 @@ class DebugSheet:
             lst = self._evidence.setdefault(tray_id, [])
             lst.append(ev)
             if ev.kind in ("ticket", "ticket_extra"):
-                # 傳票解析失敗會一直重試，每次都是一張 8MB 的大圖；圖上最多只畫最新 3 張，
-                # 所以只留最新 4 張的裁切圖，更舊的只留文字紀錄（json 還在）。
+                # 傳票解析失敗會一直重試，每次都是一張 8MB 的大圖，所以裁切圖最多留 4 張，
+                # 更舊的只留文字紀錄（json 還在）。
+                # 留哪 4 張：解析成功（accepted）的傳票優先（最多 3 張），剩下的名額給最新的幾張。
+                # 不能單純留最新 4 張：小傳票讀不出東西會一直重讀，會把最早讀成功的大傳票擠掉，
+                # 而除錯時最想看的就是那一張（2026-12-17 單號 413：大傳票被 4 次小傳票重讀擠出）。
                 with_crop = [e for e in lst if e.kind in ("ticket", "ticket_extra") and e.crop is not None]
-                for old in with_crop[:-4]:
-                    old.crop = None
+                if len(with_crop) > 4:
+                    accepted = [e for e in with_crop if e.data.get("accepted")][-3:]
+                    others = [e for e in with_crop if not any(e is a for a in accepted)]
+                    keep = accepted + others[-(4 - len(accepted)):]
+                    for old in with_crop:
+                        if not any(old is k for k in keep):
+                            old.crop = None
             if len(lst) > self.max_entries:
                 # 釋放最舊、而且不是該追蹤物件最新一筆的貼紙裁切圖，文字紀錄保留。
                 # 「有問題」的判定（NG / 疑似 / Unknown）不釋放：NG 之後常被同一個位置的 OK 讀取蓋過，
