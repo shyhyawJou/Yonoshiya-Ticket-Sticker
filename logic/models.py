@@ -84,6 +84,19 @@ class TrackedItem:
     empty_reads: int = 0
     gave_up_bbox: Optional[PolygonXYXY] = None
     gave_up_mono: Optional[float] = None
+    # 貼紙互換確認（readers/sticker.py::hold_for_swap_check）。幀號都是 Tray.frame_no。
+    #   first_frame    開始追蹤的那一幀
+    #   reassoc_frame  已核對 / 已判錯的貼紙最近一次「斷過再接回、或一幀跳很遠」才配上偵測框的那一幀（-1 = 沒有 / 已確認過）。
+    #                  tracker 只看 IoU 配對，A 被快速放到 B 剛離開的位置時會直接接走 B 的身分，這一幀就是可疑的接回
+    #   swap_verify    這張已核對的貼紙身分存疑，正在等重讀確認（swap_since = 開始等的那一幀，swap_tries = 讀不出字的次數）
+    #   swap_hold      新框讀到跟它同名的那張已核對貼紙存疑：結果先不算、不再送 OCR，等那張確認完。存的是那張的 id()
+    #                  （不存物件本身：dataclass 的 == 會比欄位，兩個物件互相指來指去會無限遞迴）
+    first_frame: int = -1
+    reassoc_frame: int = -1
+    swap_verify: bool = False
+    swap_since: int = -1
+    swap_tries: int = 0
+    swap_hold: Optional[int] = None
 
 
 def note_seen_together(items: List[TrackedItem]) -> None:
@@ -164,7 +177,9 @@ class Tray:
     stickers: List[TrackedItem] = field(default_factory=list)
 
     pending_stickers: List[dict] = field(default_factory=list)
-    
+    # tracker 每處理一幀 +1（SingleOrderTracker.update_ticket_and_stickers），貼紙互換確認用的幀號
+    frame_no: int = 0
+
     # ticket mat 相關參數
     ticket_mat_stable_frames: int = 0   # 連續幾幀看到完整 ticket_mat(容忍模式:一漏就歸零)
     order_session_active: bool = False  # False=idle, True=訂單處理中(mat 被遮住後才轉 True)

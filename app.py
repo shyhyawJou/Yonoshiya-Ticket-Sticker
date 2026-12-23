@@ -634,7 +634,6 @@ class StreamManager:
                 # 往前撥一年多時，用牆上時鐘算會讓 watchdog 以為已錄了一年、立刻強制收尾
                 # （2026-10-02 現場：start_time=2025-05-30 的那筆 NGtoOK）。
                 mono_ts = time.monotonic()
-                # self._save_full_screen(tag="val_data")
                 self.event_recorder.feed(record_frame, now_ts) # 事件觸發影片
                 self.manual_recorder.feed(record_frame, now_ts)   # 人工觸發錄影
                 if self.continuous_enabled:
@@ -1100,7 +1099,7 @@ def main():
         rotation="00:00"
     )
     # 目前僅供人工辨識：StreamManager 沒有用這個參數，也沒有經 MQTT 對外發布
-    version = "3.6.1"
+    version = "3.6.2"
 
     # 一次開機的起點，log 裡往上找這行就是這一輪的開頭（模型檔名見後面的 [dla_guard]）
     logger.info(f"{'=' * 20} [程式啟動] v{version} task={task} pid={os.getpid()} {'=' * 20}")

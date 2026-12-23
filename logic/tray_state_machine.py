@@ -281,7 +281,10 @@ class TrayStateMachine:
           2. 其餘照「上次讀完的時間」最早的先送，從沒讀過的最優先，誰都不會被餓死
           3. 副票（不是開單那一類的傳票，只記 log）跟 1 排在一起：不能插在待核對的貼紙前面
              拖慢現場，但也不能被一直重讀的錯誤貼紙餓死
+          0. 互換確認的重讀（swap_verify）最先：被它擋住的新框、正在倒數的已核對貼紙都在等它
         """
+        if kind == "sticker" and item.swap_verify:
+            return (-1, 0.0)
         settled_alert = kind == "sticker" and (item.is_wrong_item or item.is_unknown_item)
         last = item.last_result_mono if item.ocr_reads > 0 and item.last_result_mono is not None \
             else float("-inf")
@@ -332,7 +335,9 @@ class TrayStateMachine:
                 for ts in tray.stickers:
                     if ts.cls_name in self.object_class_items:
                         continue  # 醬料包不需要 OCR,交給 resolve_known_class_items 處理
-                    if not ts.is_checked and not ts.is_ocr_busy:
+                    # swap_verify：已核對、但身分存疑的那張要重讀一次；swap_hold：等那張確認完才讀
+                    # （readers/sticker.py::StickerReader.hold_for_swap_check）
+                    if (not ts.is_checked or ts.swap_verify) and not ts.is_ocr_busy and ts.swap_hold is None:
                         add(ts, {
                             "tray_id": tray.id,
                             "type": "sticker",

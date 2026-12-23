@@ -8,7 +8,7 @@ from loguru import logger
 
 from logic.geometry import iou_poly_poly, is_center_in_polygon, PolygonXYXY, get_polygon_centroid, center_shift_ratio
 from logic.models import Stub, Tray, TrackedItem, TrayState, note_seen_together
-from logic.known_class_items import STABLE_CONFIRM_CLASSES
+from logic.known_class_items import STABLE_CONFIRM_CLASSES, is_known_class_item
 from logic.readers.cancellations import paper_contributes
 from logic.readers.paper_retry import is_given_up
 from logic.sticker_pending_buffer import StickerPendingBuffer
@@ -16,6 +16,13 @@ from logic.sticker_pending_buffer import StickerPendingBuffer
 from utils.clip_video import get_now_iso_str
 
 SINGLE_ORDER_ID = "single_order"
+
+# 貼紙互換確認（readers/sticker.py::StickerReader.hold_for_swap_check）
+# 已核對的貼紙配上的框，中心一幀跳超過框短邊的這個比例就算「可疑的接回」。手推著走每幀只動 0.03~0.1，
+# 2026-12-22 實驗機錄的互換：被別張接走時跳了 0.4~0.7
+SWAP_REASSOC_SHIFT = 0.25
+# 等重讀確認最多幾幀（15 fps 約 3 秒），超過就放棄、照舊流程讀新框。確認期間已核對的貼紙不累計消失幀數
+SWAP_VERIFY_MAX_FRAMES = 45
 
 
 class SingleOrderTracker:
@@ -311,6 +318,49 @@ class SingleOrderTracker:
     def update_tray_positions(self, tray_dets: list, ts_utc: str) -> None:
         pass
 
+    @staticmethod
+    def _note_reassoc(tray: Tray, item: TrackedItem, new_bbox: PolygonXYXY) -> None:
+        """已核對 / 已判錯的貼紙這一幀配上的框可不可疑：斷過幾幀才又配上，或中心一幀跳很遠。
+        配對只看 IoU，A 被快速放到 B 剛離開的位置時會直接接走 B 的身分（2026-12-22 現場回報、實驗機重現）。
+        只記下幀號，真的懷疑要等別的框讀到跟它同名（readers/sticker.py::hold_for_swap_check）。
+        必須在呼叫端把 item.bbox 換成新框、missing_count 歸零之前呼叫。"""
+        if not (item.is_checked or item.is_wrong_item):
+            return
+        gap = item.missing_count
+        shift = center_shift_ratio(item.bbox, new_bbox)
+        if gap > 0 or shift > SWAP_REASSOC_SHIFT:
+            item.reassoc_frame = tray.frame_no
+            logger.debug(f"[貼紙互換] '{item.item_name}' 可疑的接回（斷 {gap} 幀、跳 {shift:.0%} 框短邊）"
+                         f" 幀 {tray.frame_no}")
+
+    @staticmethod
+    def _expire_swap_checks(tray: Tray) -> None:
+        """互換確認收不了尾的放掉：存疑的那張離開了、等它的新框不見了，或等太久（SWAP_VERIFY_MAX_FRAMES）。
+        存疑的那張正在 OCR 就等結果回來（StickerReader 收到後才清旗標），不然重讀結果會被當成一般讀取，
+        記到已核對的貼紙上。"""
+        ids = {id(t): t for t in tray.stickers}
+        for t in tray.stickers:
+            if t.swap_hold is not None and not getattr(ids.get(t.swap_hold), "swap_verify", False):
+                t.swap_hold = None   # 存疑的那張已確認完或不在了：這張回去照一般流程讀
+        for s in tray.stickers:
+            if not s.swap_verify or s.is_ocr_busy:
+                continue
+            holders = [t for t in tray.stickers if t.swap_hold == id(s)]
+            reason = None
+            if not holders:
+                reason = "讀到同名的新框不見了"
+            elif s.missing_count > 0:
+                reason = "存疑的那張不見了"
+            elif tray.frame_no - s.swap_since > SWAP_VERIFY_MAX_FRAMES:
+                reason = f"等超過 {SWAP_VERIFY_MAX_FRAMES} 幀"
+            if reason is None:
+                continue
+            logger.info(f"[貼紙互換] tray={tray.id} '{s.item_name}' 的身分確認放棄（{reason}），照舊流程處理")
+            s.swap_verify = False
+            s.reassoc_frame = -1
+            for t in holders:
+                t.swap_hold = None
+
     def _advance_stable(self, item: TrackedItem, new_bbox: PolygonXYXY, label: str) -> None:
         """這一幀又對上了同一個物件：穩定幀數 +1。
 
@@ -337,6 +387,7 @@ class SingleOrderTracker:
         if self.tray_id not in self.trays:
             self._create_tray()
         tray = self.trays[self.tray_id]
+        tray.frame_no += 1
         ticket_dets, stub_dets = self._apply_ticket_hold(
             self._filter_ticket_dets(ticket_dets),
             self._filter_stub_dets(stub_dets or []),
@@ -456,12 +507,17 @@ class SingleOrderTracker:
             for idx, ts in enumerate(tray.stickers):
                 if idx in matched_sticker_indices:
                     continue
+                # 要 OCR 的貼紙跟看類別就知道是什麼的醬料包不互接：醬料包的身分就是建立時的類別，
+                # 被貼紙框接走就一直報錯的品項。醬料包之間不擋（同一包正反面、偵測器抖類別都很常見）
+                if is_known_class_item(d.cls_name) != is_known_class_item(ts.cls_name):
+                    continue
                 val = iou_poly_poly(s_rect, ts.bbox)
                 if val > best_iou:
                     best_iou, best_idx = val, idx
 
             if best_idx != -1 and best_iou > 0.1:
                 ts_obj = tray.stickers[best_idx]
+                self._note_reassoc(tray, ts_obj, s_rect)
                 self._advance_stable(ts_obj, s_rect, f"sticker({ts_obj.cls_name})")
                 ts_obj.bbox = s_rect
                 ts_obj.xywhr = s_xywhr
@@ -474,11 +530,13 @@ class SingleOrderTracker:
                 )
                 if upgrade is not None:
                     tray.stickers.append(TrackedItem(
-                        bbox=upgrade['bbox'], xywhr=upgrade['xywhr'], cls_name=upgrade['cls_name']
+                        bbox=upgrade['bbox'], xywhr=upgrade['xywhr'], cls_name=upgrade['cls_name'],
+                        first_frame=tray.frame_no,
                     ))
                     newly_created_indices.add(len(tray.stickers) - 1)
             else:
-                tray.stickers.append(TrackedItem(bbox=s_rect, xywhr=s_xywhr, cls_name=d.cls_name))
+                tray.stickers.append(TrackedItem(bbox=s_rect, xywhr=s_xywhr, cls_name=d.cls_name,
+                                                 first_frame=tray.frame_no))
                 newly_created_indices.add(len(tray.stickers) - 1)
 
         # 本幀沒被匹配到的候選：直接淘汰（中斷即重新計數, 已升級為正式 sticker 的候選，需從 pending_stickers 移除
@@ -486,6 +544,9 @@ class SingleOrderTracker:
 
         detected_indices = matched_sticker_indices | newly_created_indices
         note_seen_together([tray.stickers[i] for i in detected_indices])   # 分辨「被移動」與「另一張」
+        # 有貼紙在等互換確認：已核對 / 已判錯的貼紙先不累計消失幀數。被接走身分的那張（A）這時正在「消失」，
+        # 確認完才知道它其實還在畫面上（被當成 B 的那個框就是它），倒數到了會先被當成拿走、扣掉
+        swap_pending = any(t.swap_verify for t in tray.stickers)
         for idx, ts in enumerate(tray.stickers):
             if idx in detected_indices:
                 ts.missing_count = 0
@@ -495,6 +556,8 @@ class SingleOrderTracker:
 
             if not ts.is_checked and not ts.is_ocr_busy:
                 ts.stable_frames = 0
+            if swap_pending and (ts.is_checked or ts.is_wrong_item):
+                continue
             if not ts.is_ocr_busy:
                 ts.missing_count += 1
 
@@ -505,7 +568,8 @@ class SingleOrderTracker:
             ts for ts in tray.stickers
             if not (ts.is_missing and ts.has_notified_missing)
         ]
-        
+        self._expire_swap_checks(tray)
+
         # --- stub（客戶聯 small_order_ticket：主位 + 候選，與大傳票獨立追蹤）---
         self._update_stub(tray, stub_dets)
 

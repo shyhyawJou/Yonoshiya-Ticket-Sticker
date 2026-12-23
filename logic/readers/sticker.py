@@ -18,11 +18,18 @@ from typing import Optional
 
 from loguru import logger
 
-from logic.models import Tray, TrayState
+from logic.models import Tray, TrackedItem, TrayState
 from logic.order_requirements import OrderRequirements
 from logic.readers import secondary
 from logic.readers.base import find_task_item
 from logic.readers.debug_hooks import NO_DEBUG
+
+
+# 貼紙互換確認：新框出現的前後幾幀內，同名的已核對貼紙有過可疑的接回才算存疑（Tray.frame_no 幀數）。
+# 2026-12-22 實驗機錄的兩次互換：可疑的接回跟新框出現差 0 幀與 4 幀
+SWAP_WINDOW_FRAMES = 15
+# 重讀讀不出字幾次就放棄確認、照舊流程
+SWAP_MAX_TRIES = 2
 
 
 def _is_subsequence(short: str, long: str) -> bool:
@@ -78,6 +85,16 @@ class StickerReader:
         if target_ts is not None:
             target_ts.is_ocr_busy = False
             target_ts.last_result_mono = time.monotonic()
+            if target_ts.swap_verify:
+                self.resolve_swap(tray, tray_id, target_ts, dt_boxes, rec_res, is_flip, task_bbox, frame_crop)
+                return
+            if target_ts.is_checked:
+                # 只有互換確認會送已核對的貼紙；確認在 OCR 途中被放棄（tracker._expire_swap_checks 會等 OCR 回來，
+                # 正常不會走到這裡）時，結果不能當成一般讀取記到它身上
+                logger.info(f"[貼紙互換] tray={tray.id} 已核對的 '{target_ts.item_name}' 重讀結果晚到，略過")
+                if tray.state != TrayState.COMPLETED:
+                    tray.state = TrayState.WAITING_STICKERS
+                return
 
         # det 優先、參考圖輔助（readers/date_label.py）；det 一個字都沒讀到時也讓 CV 看一次
         label = self.date_label.read_with_cv(rec_res, frame_crop) if self.date_label is not None else None
@@ -93,7 +110,9 @@ class StickerReader:
                 rec_res, dt_boxes, is_flip, tray.expected_items, tray.checked_items
             )
 
-        if match_status in ("MATCHED", "WRONG_ITEM") and self.moved_here(tray, target_ts, matched_item):
+        if match_status in ("MATCHED", "WRONG_ITEM") and (
+                self.moved_here(tray, target_ts, matched_item)
+                or self.hold_for_swap_check(tray, target_ts, matched_item)):
             return
 
         raw_text = getattr(self.sticker_matcher, "last_raw_text", None) if len(rec_res) > 0 else None
@@ -133,6 +152,99 @@ class StickerReader:
         self._reattach(tray, ts, min(moved_from, key=lambda t: t.missing_count),   # 剛被拿起來的那張消失最短
                        f"'{name}'，跟已核對的同名貼紙")
         return True
+
+    # ------------------------------------------------------------------
+    # 貼紙互換（2026-12-22 現場回報、實驗機錄影重現）
+    #
+    # tracker 只用 IoU 配對：B 被拿到 C、A 同時被放到 B 剛離開的位置，A 的框直接接上 B 的追蹤物件，
+    # 身分還是「B、已核對」；C 的新框讀到 B，moved_here 找不到「消失中的 B」（B 的追蹤物件正被 A 撐著），
+    # 結果判成多一份 B（或錯誤品項 B），A 的舊框倒數到了被當成拿走。畫面上其實一直是 A、B 各一張。
+    # 同名的新框 + 同名的已核對貼紙剛有過可疑的接回 -> 先不算，重讀那張已核對的確認身分：
+    #   讀到同名 -> 真的兩張同名，新框照舊流程讀
+    #   讀到別的 -> 互換：B 的身分搬到新框的位置，原位當新的一張用這次結果走一般流程
+    #               （是 A 就由 moved_here 接回 A 的舊框，不加計數、不判錯）
+    # 確認期間已核對的貼紙不累計消失幀數（tracker），A 才不會在確認完之前被扣掉。
+    # ------------------------------------------------------------------
+    def hold_for_swap_check(self, tray: Tray, ts, name) -> bool:
+        """ts（新框）讀到 name，畫面上有一張同名、剛被可疑接回的已核對 / 已判錯貼紙：先不算這次結果，
+        讓那張重讀確認身分（TrayStateMachine.ocr_candidates 把它排第一個送）。是就回 True。"""
+        if ts is None or not name or ts.first_frame < 0 or ts.is_checked:
+            return False
+        names = {name, self._report_name(tray, name)}
+        suspects = [
+            t for t in tray.stickers
+            if t is not ts and (t.is_checked or t.is_wrong_item) and t.item_name in names
+            and t.missing_count == 0 and not t.swap_verify and t.reassoc_frame >= 0
+            and abs(t.reassoc_frame - ts.first_frame) <= SWAP_WINDOW_FRAMES
+        ]
+        if not suspects:
+            return False
+        s = max(suspects, key=lambda t: t.reassoc_frame)
+        s.swap_verify, s.swap_since, s.swap_tries = True, tray.frame_no, 0
+        ts.swap_hold = id(s)
+        logger.info(
+            f"[貼紙互換] tray={tray.id} 新框讀到 '{name}'，但畫面上同名的那張剛被接回過"
+            f"（第 {s.reassoc_frame} 幀，新框第 {ts.first_frame} 幀出現），疑似互換：這次先不算，重讀那張確認身分"
+        )
+        if tray.state != TrayState.COMPLETED:
+            tray.state = TrayState.WAITING_STICKERS
+        return True
+
+    def _identify(self, tray: Tray, rec_res, dt_boxes, is_flip, frame_crop) -> Optional[str]:
+        """這次讀到的是哪個品名（日期標籤也算），讀不出來回 None。只認名字，不動訂單。"""
+        label = self.date_label.read_with_cv(rec_res, frame_crop) if self.date_label is not None else None
+        if label is not None:
+            return self.date_label.label_item
+        if not rec_res:
+            return None
+        item, status = self.sticker_matcher.match(rec_res, dt_boxes, is_flip, tray.expected_items, tray.checked_items)
+        return item if status in ("MATCHED", "WRONG_ITEM") else None
+
+    def resolve_swap(self, tray: Tray, tray_id: str, s, dt_boxes, rec_res, is_flip, task_bbox, frame_crop=None):
+        """互換確認的重讀結果回來了（s = 身分存疑的那張已核對貼紙）。"""
+        holders = [t for t in tray.stickers if t.swap_hold == id(s)]
+        name = self._identify(tray, rec_res, dt_boxes, is_flip, frame_crop)
+
+        def release(msg):
+            logger.info(f"[貼紙互換] tray={tray.id} '{s.item_name}' {msg}")
+            s.swap_verify = False
+            s.reassoc_frame = -1
+            for t in holders:
+                t.swap_hold = None
+            if tray.state != TrayState.COMPLETED:
+                tray.state = TrayState.WAITING_STICKERS
+
+        if not holders:
+            return release("的身分確認結束：讀到同名的新框已經不在")
+        if name is None:
+            s.swap_tries += 1
+            if s.swap_tries < SWAP_MAX_TRIES:
+                logger.info(f"[貼紙互換] tray={tray.id} '{s.item_name}' 重讀沒讀出品名（{s.swap_tries}/{SWAP_MAX_TRIES}），再讀一次")
+                if tray.state != TrayState.COMPLETED:
+                    tray.state = TrayState.WAITING_STICKERS
+                return
+            return release(f"重讀 {SWAP_MAX_TRIES} 次都沒讀出品名，放棄確認，新框照舊流程讀")
+        if s.item_name in (name, self._report_name(tray, name)):
+            return release("重讀還是同名：不是互換，畫面上真的有兩張，新框照舊流程讀")
+
+        h = max(holders, key=lambda t: t.first_frame)
+        logger.info(
+            f"[貼紙互換] tray={tray.id} 重讀讀到 '{name}'，不是 '{s.item_name}'：判定互換。"
+            f"'{s.item_name}' 的身分搬到新框的位置（不加計數、不判錯），原位當新的一張重新比對"
+        )
+        old_bbox, old_xywhr = s.bbox, s.xywhr
+        s.bbox, s.xywhr = h.bbox, h.xywhr
+        s.seen_with |= h.seen_with
+        s.missing_count, s.is_missing, s.has_notified_missing = 0, False, False
+        s.swap_verify, s.reassoc_frame = False, -1
+        tray.stickers = [t for t in tray.stickers if t is not h]
+        for t in holders:
+            t.swap_hold = None
+        fresh = TrackedItem(bbox=old_bbox, xywhr=old_xywhr, cls_name=s.cls_name, first_frame=tray.frame_no)
+        tray.stickers.append(fresh)
+        # 原位那張用這次的讀取走一般流程：是消失中的已核對貼紙就由 moved_here 接回，否則照常比對 / 判錯
+        self.apply_sticker_result(tray, tray_id, dt_boxes, rec_res, is_flip, fresh.bbox, target=fresh,
+                                  frame_crop=frame_crop)
 
     def _reattach(self, tray: Tray, ts, anchor, what: str) -> None:
         """ts 是 anchor 被移動到新位置：位置接回 anchor，移除 ts（不計數、不判錯）"""
@@ -174,7 +286,7 @@ class StickerReader:
             ts.date_label = text
         matched_item, match_status = self.sticker_matcher.match_known_item(
             item, tray.expected_items, tray.checked_items)
-        if self.moved_here(tray, ts, item):
+        if self.moved_here(tray, ts, item) or self.hold_for_swap_check(tray, ts, item):
             return
         logger.info(
             f"[沙拉日期] {text}：" + (f"核對 {item}" if match_status == "MATCHED"
