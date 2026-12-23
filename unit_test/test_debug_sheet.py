@@ -1040,6 +1040,28 @@ def test_v2_layout_links_ng_and_ok_tiles_of_the_same_sticker(tmp_path):
     assert ok["prev"] == ng["idx"] and ok["verdict"] == "OK"
 
 
+def test_ng_tile_shows_the_read_that_established_the_ng(tmp_path):
+    """NG 成立後同一張貼紙繼續重讀：格子上要畫讓 NG 成立的那次，不是最後一次（2026-12-22 單號 864）。"""
+    ds, sm, tray, trays, b = _order_with_ng(tmp_path)
+    b.stable_frames = 5
+    sticker_ocr(sm, trays, b, "ざざざ")              # NG 之後又讀到別的字
+    entries = [e for e in ds._evidence["t1"] if e.track == ds.track_uid(b)]
+    first_ng = next(e for e in entries if e.data["verdict"] == "NG")
+    assert entries[-1] is not first_ng and entries[-1].data["raw"] == "ざざざ"
+
+    seg = next(g for g in ds._get_renderer()._group_tracks(list(ds._evidence["t1"][1:])) if g[-1] is entries[-1])
+    assert ds._get_renderer()._shown(seg) is first_ng
+    text = "\n".join(line for line, _, _ in ds._get_renderer()._item_lines(seg))
+    assert f"rec: 「{first_ng.data['raw']}」" in text
+    assert "最後一次讀到: 「ざざざ」" in text
+
+    path = Path(ds.finalize("t1", dict(SUMMARY)))
+    ds.shutdown()
+    tiles = json.loads(DebugSheet.json_path_for(path).read_text(encoding="utf-8"))["layout"][0]["tiles"]
+    ng = next(t for t in tiles if t["verdict"] == "NG")
+    assert ng["shown_uid"] == first_ng.uid
+
+
 def _import_logic_engine():
     """裝置上直接 import；開發機沒有 DLA / 相機模組時用空殼頂替（只測 apply_ocr_result 的膠水）。"""
     try:

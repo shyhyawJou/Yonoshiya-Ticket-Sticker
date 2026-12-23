@@ -424,7 +424,7 @@ class SheetRenderer:
         tickets = [e for e in entries if e.kind in ("ticket", "ticket_extra")]
         items = [e for e in entries if e.kind in ("sticker", "known")]
         segs = self._group_tracks(items)
-        segs.sort(key=lambda g: self._verdict_rank(g[-1].data.get("verdict", "")))
+        segs.sort(key=lambda g: self._verdict_rank(self._shown(g).data.get("verdict", "")))
 
         cap = self.tiles_per_page
         first = tickets[-3:]
@@ -844,6 +844,20 @@ class SheetRenderer:
         return out
 
     @staticmethod
+    def _shown(group: List[Evidence]) -> Evidence:
+        """這一格要拿哪一次讀取當代表（裁切圖、rec、比對結果、判定）。
+
+        成立過錯誤品項的格子用「第一次判 NG」的那次，其他格子用最後一次。
+        NG 成立之後同一張貼紙還會一直重讀（判定沿用 NG），最後一次讀到的字常常跟成立當下不同，
+        只畫最後一次就看不出錯誤品項是怎麼來的（2026-12-22 單號 864：rec「牛丼」判成牛丼小，
+        格子上畫的卻是 9 秒後的「2丼ン大」）。裁切圖沒存到的 NG 讀取往後找下一次 NG。
+        """
+        ng = [e for e in group if e.data.get("verdict") == "NG"]
+        if not ng:
+            return group[-1]
+        return next((e for e in ng if e.crop is not None), ng[0])
+
+    @staticmethod
     def _verdict_rank(v: str) -> int:
         return {"NG": 0, "SUSPECT": 1, "UNKNOWN": 2, "UNREAD": 3, "UNTRACKED": 4, "OK": 5}.get(v, 9)
 
@@ -896,8 +910,8 @@ class SheetRenderer:
 
     def _draw_item_tile(self, canvas, tl: _TextLayer, group: List[Evidence], rect, idx: int):
         x0, y0, x1, y1 = rect
-        last = group[-1]
-        d = last.data
+        shown = self._shown(group)
+        d = shown.data
         verdict = d.get("verdict", "UNREAD")
         vcolor, vlabel = VERDICT_STYLE.get(verdict, (C_NEUTRAL, verdict))
         self._panel(canvas, rect)
@@ -905,9 +919,9 @@ class SheetRenderer:
         w = x1 - x0
         title_h = 54
         cv2.rectangle(canvas, (x0, y0), (x1, y0 + title_h), _bgr(vcolor), -1)
-        kind_txt = "醬料包/物件" if last.kind == "known" else "貼紙"
+        kind_txt = "醬料包/物件" if shown.kind == "known" else "貼紙"
         tag = f"OCR×{len(group)}" if len(group) > 1 else ""
-        left_txt, tfs, tag_fs = self._title_plan(tl, vlabel, idx, kind_txt, _hms(last.t), tag, w)
+        left_txt, tfs, tag_fs = self._title_plan(tl, vlabel, idx, kind_txt, _hms(shown.t), tag, w)
         tl.add(x0 + 14, y0 + 6, left_txt, tfs, (255, 255, 255))
         if tag:
             tl.add(x1 - 14 - tl.width(tag, tag_fs), y0 + 6 + (tl.line_h(tfs) - tl.line_h(tag_fs)) // 2, tag,
@@ -915,7 +929,11 @@ class SheetRenderer:
 
         pad = 12
         crop_box_h = int((y1 - y0 - title_h) * 0.48)
-        crop_src = next((e for e in reversed(group) if e.crop is not None), None)
+        # NG 格的圖一定要跟下面的 rec 是同一次讀取；那次沒有圖就寧可不放，不拿別次的圖頂替
+        if verdict == "NG":
+            crop_src = shown if shown.crop is not None else None
+        else:
+            crop_src = next((e for e in reversed(group) if e.crop is not None), None)
         cy = y0 + title_h + pad
         crop_rect = None
         if crop_src is not None:
@@ -930,7 +948,8 @@ class SheetRenderer:
             cy += tl.add(x0 + pad, cy, "(無裁切圖)", 28, C_DIM) + pad
         prev, nxt = getattr(group, "prev", None), getattr(group, "next", None)
         self.last_layout.setdefault("tiles", []).append({
-            "idx": idx, "uids": [e.uid for e in group], "track": last.track, "verdict": verdict,
+            "idx": idx, "uids": [e.uid for e in group], "track": shown.track, "verdict": verdict,
+            "shown_uid": shown.uid,   # 格子上的 rec / 判定是哪一筆 entries
             "rect": self._lp(x0, y0, x1, y1), "crop": crop_rect,
             # 同一個追蹤物件在 problem ↔ 正常 之間被拆成的前 / 後一格（沒畫出來的是 None）
             "prev": self._seg_idx.get(id(prev)) if prev is not None else None,
@@ -963,11 +982,12 @@ class SheetRenderer:
     def _item_lines(self, group: List[Evidence]) -> List[Tuple[str, Tuple[int, int, int], int]]:
         """回傳 [(文字, 顏色, 相對字級)]。"""
         last = group[-1]
-        d = last.data
+        shown = self._shown(group)
+        d = shown.data
         out: List[Tuple[str, Tuple[int, int, int], int]] = []
         verdict = d.get("verdict", "")
         vcolor = VERDICT_STYLE.get(verdict, (C_NEUTRAL, ""))[0]
-        if last.kind == "known":
+        if shown.kind == "known":
             cls = d.get("cls_name")
             name = d.get("item_name")
             out.append((f"類別 {cls}", C_TEXT, 0))
@@ -997,7 +1017,7 @@ class SheetRenderer:
             show = mine or ticket_names[:3]
             expected = d.get("expected")
             in_expected = expected is not None and item in expected
-            what = "物件" if last.kind == "known" else "貼紙"
+            what = "物件" if shown.kind == "known" else "貼紙"
             if show:
                 out.append((f"mapping: 傳票 {' / '.join(show)} → {what} {item}", C_INFO, 0))
             elif in_expected:
@@ -1007,6 +1027,10 @@ class SheetRenderer:
 
         note = d.get("note") or ""
         out.append((f"判定 {verdict}: {note}" if note else f"判定 {verdict}", vcolor, 0))
+        if shown is not last and shown.kind == "sticker":
+            raw_last = last.data.get("raw") or "(沒讀到字)"
+            out.append((f"以上是 NG 成立時的讀取（{_hms(shown.t)}）；"
+                        f"最後一次讀到: 「{raw_last}」（{_hms(last.t)}）", C_PEND, -2))
         exp = d.get("expected")
         if exp is not None:
             chk = d.get("checked") or []
@@ -1015,15 +1039,16 @@ class SheetRenderer:
         nxt = getattr(group, "next", None)
         prv = getattr(group, "prev", None)
         if nxt:
-            nd = nxt[-1].data
+            nd = self._shown(nxt).data
             out.append((f"之後這個位置的追蹤物件改判為 {nd.get('verdict')}"
-                        f"「{nd.get('raw') or nd.get('item_name') or '?'}」（{_hms(nxt[-1].t)}）："
+                        f"「{nd.get('raw') or nd.get('item_name') or '?'}」（{_hms(self._shown(nxt).t)}）："
                         f"原本的貼紙可能被蓋住或換掉", C_PEND, -2))
         if prv:
-            pd = prv[-1].data
+            pd = self._shown(prv).data
             out.append((f"這個位置先前判為 {pd.get('verdict')}「{pd.get('raw') or pd.get('item_name') or '?'}」"
-                        f"（{_hms(prv[-1].t)}），之後被讀成這張", C_PEND, -2))
-        for evt in (d.get("events") or [])[-3:]:
+                        f"（{_hms(self._shown(prv).t)}），之後被讀成這張", C_PEND, -2))
+        # 事件掛在追蹤物件最新一筆證據上，不是代表那筆
+        for evt in (last.data.get("events") or [])[-3:]:
             out.append((f"事件 {evt}", C_PEND, -2))
         if len(group) > 1:
             hist = []
